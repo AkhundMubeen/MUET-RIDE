@@ -519,6 +519,15 @@ export type Database = {
         }[]
       }
       get_current_profile_id: { Args: never; Returns: string }
+      is_chat_participant: { Args: { p_profile_id: string }; Returns: boolean }
+      negotiate_ride: {
+        Args: {
+          p_counter_price: number
+          p_driver_id: string
+          p_ride_id: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
