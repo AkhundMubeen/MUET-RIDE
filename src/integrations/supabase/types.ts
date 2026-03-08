@@ -44,6 +44,13 @@ export type Database = {
             foreignKeyName: "bids_driver_id_fkey"
             columns: ["driver_id"]
             isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bids_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -85,6 +92,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "driver_locations_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "driver_locations_driver_id_fkey"
             columns: ["driver_id"]
@@ -158,6 +172,13 @@ export type Database = {
             foreignKeyName: "global_messages_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "global_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -218,6 +239,13 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "global_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -314,6 +342,13 @@ export type Database = {
             foreignKeyName: "ride_chat_sender_id_fkey"
             columns: ["sender_id"]
             isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ride_chat_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -347,6 +382,13 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "ride_chat"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ride_chat_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -412,7 +454,21 @@ export type Database = {
             foreignKeyName: "rides_driver_id_fkey"
             columns: ["driver_id"]
             isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rides_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rides_passenger_id_fkey"
+            columns: ["passenger_id"]
+            isOneToOne: false
+            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -426,7 +482,24 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      chat_sender_profiles: {
+        Row: {
+          department: string | null
+          full_name: string | null
+          id: string | null
+        }
+        Insert: {
+          department?: string | null
+          full_name?: string | null
+          id?: string | null
+        }
+        Update: {
+          department?: string | null
+          full_name?: string | null
+          id?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       accept_ride: {
