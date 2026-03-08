@@ -510,6 +510,14 @@ export type Database = {
         Args: { p_driver_id: string; p_ride_id: string }
         Returns: Json
       }
+      get_active_users: {
+        Args: { p_is_driver: boolean; p_since: string }
+        Returns: {
+          department: string
+          full_name: string
+          id: string
+        }[]
+      }
       get_current_profile_id: { Args: never; Returns: string }
     }
     Enums: {
