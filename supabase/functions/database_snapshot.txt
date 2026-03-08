@@ -1,0 +1,34 @@
+[
+  {
+    "routine_name": "update_updated_at_column",
+    "routine_definition": "\r\n\r\nBEGIN\r\n\r\n  NEW.updated_at = now();\r\n\r\n  RETURN NEW;\r\n\r\nEND;\r\n\r\n"
+  },
+  {
+    "routine_name": "check_driver_availability_for_bidding",
+    "routine_definition": "\r\nBEGIN\r\n    -- Check if this driver already has an active ride they are currently performing\r\n    IF EXISTS (\r\n        SELECT 1 FROM public.rides\r\n        WHERE driver_id = NEW.driver_id\r\n        AND status = 'accepted'\r\n    ) THEN\r\n        RAISE EXCEPTION 'You cannot counter-offer while you have an active ride. Please complete your current ride first.';\r\n    END IF;\r\n    \r\n    RETURN NEW;\r\nEND;\r\n"
+  },
+  {
+    "routine_name": "validate_bid_price",
+    "routine_definition": "\r\n\r\nBEGIN\r\n\r\n  IF NEW.counter_price IS NOT NULL AND (NEW.counter_price <= 0 OR NEW.counter_price > 10000) THEN\r\n\r\n    RAISE EXCEPTION 'counter_price must be between 1 and 10000';\r\n\r\n  END IF;\r\n\r\n  \r\n\r\n  RETURN NEW;\r\n\r\nEND;\r\n\r\n"
+  },
+  {
+    "routine_name": "enforce_single_active_ride",
+    "routine_definition": "\r\nBEGIN\r\n    -- If the ride is being set to 'accepted'\r\n    IF NEW.status = 'accepted' AND NEW.driver_id IS NOT NULL THEN\r\n        -- Check if this driver already has another ride with 'accepted' status\r\n        IF EXISTS (\r\n            SELECT 1 FROM public.rides\r\n            WHERE driver_id = NEW.driver_id\r\n            AND status = 'accepted'\r\n            AND id != NEW.id -- Exclude the current row being updated\r\n        ) THEN\r\n            RAISE EXCEPTION 'Driver already has an active ride and cannot accept another.';\r\n        END IF;\r\n    END IF;\r\n    RETURN NEW;\r\nEND;\r\n"
+  },
+  {
+    "routine_name": "complete_ride",
+    "routine_definition": "\r\n\r\nDECLARE\r\n\r\n  v_status text;\r\n\r\n  v_driver_id uuid;\r\n\r\n  v_passenger_id uuid;\r\n\r\n  v_dropoff text;\r\n\r\nBEGIN\r\n\r\n  -- Lock ride row to prevent races\r\n\r\n  SELECT status, driver_id, passenger_id, dropoff\r\n\r\n  INTO v_status, v_driver_id, v_passenger_id, v_dropoff\r\n\r\n  FROM public.rides\r\n\r\n  WHERE id = p_ride_id\r\n\r\n  FOR UPDATE;\r\n\r\n\r\n\r\n  IF v_status IS NULL THEN\r\n\r\n    RETURN jsonb_build_object('success', false, 'error', 'Ride not found');\r\n\r\n  END IF;\r\n\r\n\r\n\r\n  IF v_driver_id IS NULL OR v_driver_id <> p_driver_id THEN\r\n\r\n    RETURN jsonb_build_object('success', false, 'error', 'Not authorized to complete this ride');\r\n\r\n  END IF;\r\n\r\n\r\n\r\n  IF v_status <> 'accepted' THEN\r\n\r\n    RETURN jsonb_build_object('success', false, 'error', 'Ride is not active');\r\n\r\n  END IF;\r\n\r\n\r\n\r\n  UPDATE public.rides\r\n\r\n  SET status = 'completed'\r\n\r\n  WHERE id = p_ride_id;\r\n\r\n\r\n\r\n  -- The Purge: remove per-ride ephemeral data immediately\r\n\r\n  DELETE FROM public.bids WHERE ride_id = p_ride_id;\r\n\r\n  DELETE FROM public.ride_chat WHERE ride_id = p_ride_id;\r\n\r\n  DELETE FROM public.driver_locations WHERE ride_id = p_ride_id;\r\n\r\n\r\n\r\n  RETURN jsonb_build_object(\r\n\r\n    'success', true,\r\n\r\n    'passenger_id', v_passenger_id,\r\n\r\n    'dropoff', v_dropoff\r\n\r\n  );\r\n\r\nEND;\r\n\r\n"
+  },
+  {
+    "routine_name": "validate_ride_prices",
+    "routine_definition": "\r\n\r\nBEGIN\r\n\r\n  -- Validate offered_price\r\n\r\n  IF NEW.offered_price IS NOT NULL AND (NEW.offered_price <= 0 OR NEW.offered_price > 10000) THEN\r\n\r\n    RAISE EXCEPTION 'offered_price must be between 1 and 10000';\r\n\r\n  END IF;\r\n\r\n  \r\n\r\n  -- Validate final_price\r\n\r\n  IF NEW.final_price IS NOT NULL AND (NEW.final_price <= 0 OR NEW.final_price > 10000) THEN\r\n\r\n    RAISE EXCEPTION 'final_price must be between 1 and 10000';\r\n\r\n  END IF;\r\n\r\n  \r\n\r\n  RETURN NEW;\r\n\r\nEND;\r\n\r\n"
+  },
+  {
+    "routine_name": "accept_ride",
+    "routine_definition": "\r\nDECLARE\r\n  v_ride_status text;\r\n  v_ride_driver_id uuid;\r\n  v_passenger_id uuid;\r\n  v_dropoff text;\r\n  v_gender_filter boolean;\r\n  v_driver_gender text;\r\n  v_active_ride_exists boolean;\r\nBEGIN\r\n  -- 1. Check if the driver already has an active ride\r\n  SELECT EXISTS (\r\n    SELECT 1 FROM public.rides \r\n    WHERE driver_id = p_driver_id \r\n    AND status = 'accepted'\r\n  ) INTO v_active_ride_exists;\r\n\r\n  IF v_active_ride_exists THEN\r\n    RETURN jsonb_build_object('success', false, 'error', 'You already have an active ride. Please complete it before taking a new one.');\r\n  END IF;\r\n\r\n  -- 2. Lock the row for update to prevent race conditions\r\n  SELECT status, driver_id, passenger_id, dropoff, gender_filter\r\n  INTO v_ride_status, v_ride_driver_id, v_passenger_id, v_dropoff, v_gender_filter\r\n  FROM rides\r\n  WHERE id = p_ride_id\r\n  FOR UPDATE;\r\n  \r\n  -- 3. Check if ride exists\r\n  IF v_ride_status IS NULL THEN\r\n    RETURN jsonb_build_object('success', false, 'error', 'Ride not found');\r\n  END IF;\r\n  \r\n  -- 4. Check if ride is still available\r\n  IF v_ride_status != 'pending' OR v_ride_driver_id IS NOT NULL THEN\r\n    RETURN jsonb_build_object('success', false, 'error', 'This ride was just taken by another driver');\r\n  END IF;\r\n  \r\n  -- 5. Check gender compatibility for female-only rides\r\n  IF v_gender_filter = true THEN\r\n    SELECT gender INTO v_driver_gender\r\n    FROM profiles\r\n    WHERE id = p_driver_id;\r\n    \r\n    IF v_driver_gender IS NULL OR LOWER(v_driver_gender) != 'female' THEN\r\n      RETURN jsonb_build_object('success', false, 'error', 'This ride is restricted to female drivers');\r\n    END IF;\r\n  END IF;\r\n  \r\n  -- 6. Update the ride atomically\r\n  UPDATE rides\r\n  SET status = 'accepted',\r\n      driver_id = p_driver_id,\r\n      final_price = p_final_price\r\n  WHERE id = p_ride_id;\r\n  \r\n  RETURN jsonb_build_object(\r\n    'success', true, \r\n    'passenger_id', v_passenger_id,\r\n    'dropoff', v_dropoff\r\n  );\r\nEND;\r\n"
+  },
+  {
+    "routine_name": "handle_new_user",
+    "routine_definition": "\r\nDECLARE\r\n  v_full_name text;\r\n  v_phone text;\r\nBEGIN\r\n  v_full_name := NULLIF(NEW.raw_user_meta_data ->> 'full_name', '');\r\n  v_phone := NULLIF(NEW.raw_user_meta_data ->> 'phone', '');\r\n\r\n  INSERT INTO public.profiles (user_id, full_name, phone, department, gender)\r\n  VALUES (\r\n    NEW.id,\r\n    v_full_name,\r\n    v_phone,\r\n    NEW.raw_user_meta_data ->> 'department',\r\n    NEW.raw_user_meta_data ->> 'gender'\r\n  );\r\n\r\n  RETURN NEW;\r\nEND;\r\n"
+  }
+]
