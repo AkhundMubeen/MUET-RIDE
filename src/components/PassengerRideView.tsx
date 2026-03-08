@@ -611,14 +611,6 @@ const PassengerRideView = ({
         .select("dropoff")
         .single();
 
-      supabase.functions.invoke("send-push-notification", {
-        body: {
-          profile_id: driverId,
-          title: "Bid Accepted! 🎉",
-          body: `Your bid of ${bidData?.counter_price} PKR for ride to ${rideData?.dropoff || "destination"} has been accepted!`,
-          url: "/",
-        },
-      }).catch((err) => console.error("Push notification error:", err));
 
       triggerAlert("accept");
       toast({
