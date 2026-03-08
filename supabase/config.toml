@@ -1,13 +1,1 @@
 project_id = "kkbuaqoehzmucybqoocd"
-
-[functions.send-push-notification]
-verify_jwt = false
-
-[functions.custom-email-hook]
-verify_jwt = false
-
-[functions.send-otp-email]
-verify_jwt = false
-
-[functions.verify-otp]
-verify_jwt = false
