@@ -384,17 +384,6 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
         return;
       }
 
-      // Send push notification to passenger
-      if (result?.passenger_id) {
-        supabase.functions.invoke("send-push-notification", {
-          body: {
-            profile_id: result.passenger_id,
-            title: "Congrats! Your Ride Got Accepted! 🎉",
-            body: `A driver has accepted your ride to ${result.dropoff} for ${price} PKR!`,
-            url: "/",
-          },
-        }).catch((err) => console.error("Push notification error:", err));
-      }
 
       triggerAlert("accept");
       toast({
@@ -498,17 +487,6 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
         description: "Thank you for driving",
       });
 
-      // Send push notification to passenger
-      if (result.passenger_id) {
-        supabase.functions.invoke("send-push-notification", {
-          body: {
-            profile_id: result.passenger_id,
-            title: "Ride Completed! 🎉",
-            body: `Your ride to ${result.dropoff} has been completed. Thank you for riding with MUET Drive!`,
-            url: "/",
-          },
-        }).catch((err) => console.error("Push notification error:", err));
-      }
 
       fetchRides();
     } catch (error: any) {
