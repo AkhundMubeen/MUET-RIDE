@@ -257,12 +257,18 @@ const CommunityChat = () => {
       schema: "public",
       table: "global_messages"
     }, async payload => {
-      const {
-        data
-      } = await supabase.from("global_messages").select("*, profiles(full_name, department)").eq("id", payload.new.id).single();
-      if (data) {
-        setMessages(prev => [...prev, data as Message]);
-      }
+      const newMsg = payload.new as any;
+      // Fetch sender profile from restricted view
+      const { data: profile } = await supabase
+        .from("chat_sender_profiles" as any)
+        .select("id, full_name, department")
+        .eq("id", newMsg.user_id)
+        .maybeSingle();
+      const messageWithProfile = {
+        ...newMsg,
+        profiles: profile ? { full_name: (profile as any).full_name, department: (profile as any).department } : { full_name: "Unknown", department: null },
+      };
+      setMessages(prev => [...prev, messageWithProfile as Message]);
     }).subscribe();
 
     // Set up realtime subscription for reactions
