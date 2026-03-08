@@ -36,15 +36,13 @@ const ActiveUsersDialog = ({ open, onOpenChange, type }: ActiveUsersDialogProps)
     setLoading(true);
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, full_name, department")
-      .eq("is_driver_mode", type === "drivers")
-      .gte("last_seen", fifteenMinsAgo)
-      .order("last_seen", { ascending: false });
+    const { data, error } = await supabase.rpc("get_active_users", {
+      p_is_driver: type === "drivers",
+      p_since: fifteenMinsAgo,
+    });
 
     if (!error && data) {
-      setUsers(data);
+      setUsers(data as ActiveUser[]);
     }
     setLoading(false);
   };
