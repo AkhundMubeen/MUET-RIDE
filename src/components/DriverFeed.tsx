@@ -412,29 +412,19 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
     }
 
     try {
-      // Delete any existing pending bid from this driver for this ride
-      await supabase
-        .from("bids")
-        .delete()
-        .eq("ride_id", rideId)
-        .eq("driver_id", profileId)
-        .eq("status", "pending");
-
-      // Insert new bid
-      const { error } = await supabase.from("bids").insert({
-        ride_id: rideId,
-        driver_id: profileId,
-        counter_price: price,
-        status: "pending",
+      // Use secure RPC that validates driver mode, prevents self-bidding, and atomically handles everything
+      const { data, error } = await supabase.rpc("negotiate_ride", {
+        p_ride_id: rideId,
+        p_driver_id: profileId,
+        p_counter_price: price,
       });
 
       if (error) throw error;
 
-      // Update ride status to negotiating
-      await supabase
-        .from("rides")
-        .update({ status: "negotiating" })
-        .eq("id", rideId);
+      const result = data as { success: boolean; error?: string } | null;
+      if (!result?.success) {
+        throw new Error(result?.error || "Failed to send offer");
+      }
 
       toast({
         title: "Offer sent!",
