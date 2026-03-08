@@ -257,12 +257,18 @@ const CommunityChat = () => {
       schema: "public",
       table: "global_messages"
     }, async payload => {
-      const {
-        data
-      } = await supabase.from("global_messages").select("*, profiles(full_name, department)").eq("id", payload.new.id).single();
-      if (data) {
-        setMessages(prev => [...prev, data as Message]);
-      }
+      const newMsg = payload.new as any;
+      // Fetch sender profile from restricted view
+      const { data: profile } = await supabase
+        .from("chat_sender_profiles" as any)
+        .select("id, full_name, department")
+        .eq("id", newMsg.user_id)
+        .maybeSingle();
+      const messageWithProfile = {
+        ...newMsg,
+        profiles: profile ? { full_name: (profile as any).full_name, department: (profile as any).department } : { full_name: "Unknown", department: null },
+      };
+      setMessages(prev => [...prev, messageWithProfile as Message]);
     }).subscribe();
 
     // Set up realtime subscription for reactions
@@ -385,22 +391,43 @@ const CommunityChat = () => {
     });
   }, [currentProfileName]);
   const fetchMessages = async () => {
-    const {
-      data,
-      error
-    } = await supabase.from("global_messages").select("*, profiles(full_name, department)").order("created_at", {
-      ascending: true
-    }).limit(100);
-    if (error) {
-      console.error("Error fetching messages:", error);
+    // Fetch messages
+    const { data: msgData, error: msgError } = await supabase
+      .from("global_messages")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .limit(100);
+
+    if (msgError) {
+      console.error("Error fetching messages:", msgError);
       toast({
         title: "Error",
         description: "Failed to load messages",
-        variant: "destructive"
+        variant: "destructive",
       });
-    } else {
-      setMessages(data as Message[]);
+      setLoading(false);
+      return;
     }
+
+    // Fetch sender profiles from restricted view (no phone exposed)
+    const userIds = [...new Set((msgData || []).map((m) => m.user_id))];
+    const { data: profiles } = userIds.length
+      ? await supabase
+          .from("chat_sender_profiles" as any)
+          .select("id, full_name, department")
+          .in("id", userIds)
+      : { data: [] as any[] };
+
+    const profileMap = new Map(
+      (profiles || []).map((p: any) => [p.id, { full_name: p.full_name, department: p.department }])
+    );
+
+    const messagesWithProfiles = (msgData || []).map((m) => ({
+      ...m,
+      profiles: profileMap.get(m.user_id) || { full_name: "Unknown", department: null },
+    }));
+
+    setMessages(messagesWithProfiles as Message[]);
     setLoading(false);
   };
   const cleanupOldMessages = async () => {
