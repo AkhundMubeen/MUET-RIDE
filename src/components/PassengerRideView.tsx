@@ -881,7 +881,7 @@ const PassengerRideView = ({
           <Input
             id="fare"
             type="number"
-            placeholder="60"
+            placeholder="Enter Amount"
             value={fare}
             onChange={(e) => setFare(e.target.value)}
             className="h-12 rounded-xl text-lg font-semibold"
