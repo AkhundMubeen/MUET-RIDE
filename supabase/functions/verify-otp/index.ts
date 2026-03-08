@@ -174,11 +174,17 @@ const handler = async (req: Request): Promise<Response> => {
         console.log("Deleting ride_chat for profile:", profileId);
         await supabase.from("ride_chat").delete().eq("sender_id", profileId);
 
+        console.log("Deleting message_reactions for profile:", profileId);
+        await supabase.from("message_reactions").delete().eq("user_id", profileId);
+
+        console.log("Deleting ride_chat_reactions for profile:", profileId);
+        await supabase.from("ride_chat_reactions").delete().eq("user_id", profileId);
+
         console.log("Deleting global_messages for profile:", profileId);
         await supabase.from("global_messages").delete().eq("user_id", profileId);
 
-        console.log("Deleting push_subscriptions for profile:", profileId);
-        await supabase.from("push_subscriptions").delete().eq("profile_id", profileId);
+        console.log("Deleting driver_locations for profile:", profileId);
+        await supabase.from("driver_locations").delete().eq("driver_id", profileId);
 
         // Delete rides where user is passenger
         console.log("Deleting rides as passenger for profile:", profileId);
