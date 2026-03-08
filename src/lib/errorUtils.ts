@@ -31,6 +31,9 @@ export const getPublicErrorMessage = (error: any): string => {
   if (message.includes('full name') && (message.includes('required') || message.includes('invalid'))) {
     return 'Please enter a valid full name (2-100 characters)';
   }
+  if (message.includes('invalid login credentials')) {
+    return 'No account found with these credentials. Please sign up first or check your email/password.';
+  }
   if (message.includes('invalid email') || message.includes('email')) {
     return 'Please enter a valid email address';
   }
