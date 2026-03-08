@@ -287,7 +287,7 @@ const RideRequestForm = ({
             placeholder="Enter Amount"
             value={fare}
             onChange={(e) => setFare(e.target.value)}
-            className="h-12 rounded-xl text-lg font-semibold"
+            className="h-12 rounded-xl text-lg font-semibold placeholder:font-normal placeholder:text-muted-foreground/50"
           />
         </div>
 
