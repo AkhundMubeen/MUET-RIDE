@@ -271,11 +271,24 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
       }
     } catch (error: any) {
       console.error("Auth error:", error);
-      toast({
-        title: "Error",
-        description: getPublicErrorMessage(error),
-        variant: "destructive",
-      });
+      console.error("Auth error message:", error?.message);
+      console.error("Auth error status:", error?.status);
+      console.error("Auth error code:", error?.code);
+      
+      // Handle sign-in specific errors inline
+      if (!isSignUp && error?.message?.toLowerCase().includes('invalid login credentials')) {
+        toast({
+          title: "Account not found",
+          description: "No account found with these credentials. Please sign up first or check your email/password.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: getPublicErrorMessage(error),
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }
