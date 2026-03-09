@@ -255,7 +255,7 @@ const handler = async (req: Request): Promise<Response> => {
     await client.send({
       from: GMAIL_USER,
       to: email,
-      subject: "MUET Drive Verification Code",
+      subject: "MUET Ride Verification Code",
       html: htmlContent,
     });
 

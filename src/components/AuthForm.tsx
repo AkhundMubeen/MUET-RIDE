@@ -678,7 +678,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
             alt="MUET"
             className="h-20 w-20 mx-auto mb-4 object-contain"
           />
-          <h1 className="text-3xl font-extrabold text-primary">MUET DRIVE</h1>
+          <h1 className="text-3xl font-extrabold text-primary">MUET RIDE</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isSignUp ? "Create your account" : "Sign in to continue"}
           </p>
