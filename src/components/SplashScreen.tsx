@@ -25,10 +25,10 @@ const SplashScreen = ({ onComplete }: SplashScreenProps) => {
     >
       <img
         src={splashImage}
-        alt="MUET Drive"
+        alt="MUET Ride"
         className="w-48 h-48 object-contain mb-6"
       />
-      <h1 className="text-3xl font-bold text-primary mb-2">MUET Drive</h1>
+      <h1 className="text-3xl font-bold text-primary mb-2">MUET Ride</h1>
       <p className="text-muted-foreground">Your campus ride companion</p>
       <p className="absolute bottom-6 left-0 right-0 text-center text-sm text-muted-foreground font-medium">
         Made with ❤️ by Mubeen Akhund (24-SWE)

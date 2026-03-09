@@ -15,7 +15,7 @@ const AppHeader = ({ isDriverMode, onModeChange, profileId, userEmail }: AppHead
     <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-3 bg-card/80 backdrop-blur-md border-b border-border/50">
       <div className="flex items-center gap-3">
         <SideMenu profileId={profileId} userEmail={userEmail} />
-        <img src={appLogo} alt="MUET Drive" className="h-9 w-9 object-contain" />
+        <img src={appLogo} alt="MUET Ride" className="h-9 w-9 object-contain" />
       </div>
       
       <div className="flex items-center gap-3">

@@ -1,6 +1,6 @@
 {
-  "name": "MUET DRIVE",
-  "short_name": "MUET Drive",
+  "name": "MUET RIDE",
+  "short_name": "MUET Ride",
   "description": "Find affordable rides to/from MUET. Choose Bike, Car, or Rickshaw. Negotiate fares with verified peers.",
   "start_url": "/",
   "display": "standalone",

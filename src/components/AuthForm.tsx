@@ -84,7 +84,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
     if (isInstalled) {
       toast({
         title: "Already installed",
-        description: "MUET Drive is already on your home screen.",
+        description: "MUET Ride is already on your home screen.",
       });
       return;
     }
@@ -95,7 +95,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
       case "accepted":
         toast({
           title: "App installed!",
-          description: "MUET Drive has been added to your home screen.",
+          description: "MUET Ride has been added to your home screen.",
         });
         break;
       case "dismissed":
@@ -678,7 +678,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
             alt="MUET"
             className="h-20 w-20 mx-auto mb-4 object-contain"
           />
-          <h1 className="text-3xl font-extrabold text-primary">MUET DRIVE</h1>
+          <h1 className="text-3xl font-extrabold text-primary">MUET RIDE</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isSignUp ? "Create your account" : "Sign in to continue"}
           </p>
