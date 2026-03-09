@@ -84,7 +84,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
     if (isInstalled) {
       toast({
         title: "Already installed",
-        description: "MUET Drive is already on your home screen.",
+        description: "MUET Ride is already on your home screen.",
       });
       return;
     }
