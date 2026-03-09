@@ -237,7 +237,7 @@ const handler = async (req: Request): Promise<Response> => {
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
   <div style="max-width: 400px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 40px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
     <div style="text-align: center; margin-bottom: 30px;">
-      <h1 style="color: #1a1a1a; font-size: 24px; margin: 0;">MUET Drive</h1>
+      <h1 style="color: #1a1a1a; font-size: 24px; margin: 0;">MUET Ride</h1>
     </div>
     
     <p style="color: #333; font-size: 18px; text-align: center; margin-bottom: 24px;">
