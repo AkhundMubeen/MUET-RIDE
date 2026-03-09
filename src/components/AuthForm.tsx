@@ -95,7 +95,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
       case "accepted":
         toast({
           title: "App installed!",
-          description: "MUET Drive has been added to your home screen.",
+          description: "MUET Ride has been added to your home screen.",
         });
         break;
       case "dismissed":
