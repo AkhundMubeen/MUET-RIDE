@@ -1,11 +1,11 @@
 {
   "name": "MUET RIDE",
-  "short_name": "MUET Ride",
+  "short_name": "MUET RIDE",
   "description": "Find affordable rides to/from MUET. Choose Bike, Car, or Rickshaw. Negotiate fares with verified peers.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#84cc16",
+  "theme_color": "#F47525",
   "orientation": "portrait",
   "icons": [
     {
