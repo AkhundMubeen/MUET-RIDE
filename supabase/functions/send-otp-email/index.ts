@@ -245,7 +245,7 @@ const handler = async (req: Request): Promise<Response> => {
     </p>
     
     <p style="color: #666; font-size: 14px; text-align: center;">
-      Enter this code in the MUET Drive app. This code expires in 10 minutes.
+      Enter this code in the MUET Ride app. This code expires in 10 minutes.
     </p>
   </div>
 </body>
