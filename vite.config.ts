@@ -22,21 +22,21 @@ export default defineConfig(({ mode }) => ({
         description: "Find affordable rides to/from MUET. Choose Bike, Car, or Rickshaw. Negotiate fares with verified peers.",
         start_url: "/",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#84cc16",
+        background_color: "#F47525",
+        theme_color: "#F47525",
         orientation: "portrait",
         icons: [
           {
             src: "/icons/icon-192.png",
             sizes: "192x192",
             type: "image/png",
-            purpose: "any maskable"
+            purpose: "any"
           },
           {
             src: "/icons/icon-512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "any maskable"
+            purpose: "any"
           }
         ]
       },

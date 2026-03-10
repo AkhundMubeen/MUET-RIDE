@@ -4,7 +4,7 @@
   "description": "Find affordable rides to/from MUET. Choose Bike, Car, or Rickshaw. Negotiate fares with verified peers.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#F47525",
   "theme_color": "#F47525",
   "orientation": "portrait",
   "icons": [
