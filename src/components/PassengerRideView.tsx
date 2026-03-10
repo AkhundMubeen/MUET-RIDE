@@ -120,8 +120,8 @@ const PassengerRideView = ({
   const [chatState, setChatState] = useState<{ rideId: string; otherPersonName: string } | null>(null);
   const [countdown, setCountdown] = useState<number>(0);
   
-  const rideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const bidTimeoutRefs = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const rideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bidTimeoutRefs = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const previousBidsRef = useRef<Set<string>>(new Set());
 
   // Use the locations hook for current form selection

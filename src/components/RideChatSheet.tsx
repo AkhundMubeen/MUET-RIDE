@@ -174,7 +174,7 @@ const RideChatSheet = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // Mark messages as seen when chat is open
   const { markAsSeen, markAsClosed } = useUnseenRideChatMessages(rideId, currentProfileId);

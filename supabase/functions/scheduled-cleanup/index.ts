@@ -46,13 +46,13 @@ serve(async (req) => {
 
     // 2. Delete expired bids (older than 60 seconds, still 'pending')
     const sixtySecsAgo = new Date(Date.now() - 60 * 1000).toISOString();
-    const { count: expiredBids } = await supabase
+    const { data: expiredBids } = await supabase
       .from("bids")
       .delete()
       .eq("status", "pending")
       .lt("created_at", sixtySecsAgo)
-      .select("id", { count: "exact", head: true });
-    results.expired_bids_deleted = expiredBids ?? 0;
+      .select("id");
+    results.expired_bids_deleted = expiredBids?.length ?? 0;
 
     // 3. Delete old lounge messages (older than 15 days) and their reactions
     const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
@@ -71,21 +71,21 @@ serve(async (req) => {
         .in("message_id", oldIds);
     }
 
-    const { count: oldMsgCount } = await supabase
+    const { data: oldMsgData } = await supabase
       .from("global_messages")
       .delete()
       .lt("created_at", fifteenDaysAgo)
-      .select("id", { count: "exact", head: true });
-    results.old_lounge_messages_deleted = oldMsgCount ?? 0;
+      .select("id");
+    results.old_lounge_messages_deleted = oldMsgData?.length ?? 0;
 
     // 4. Delete expired OTP records (expires_at in the past)
     const now = new Date().toISOString();
-    const { count: expiredOtps } = await supabase
+    const { data: expiredOtps } = await supabase
       .from("email_otps")
       .delete()
       .lt("expires_at", now)
-      .select("email", { count: "exact", head: true });
-    results.expired_otps_deleted = expiredOtps ?? 0;
+      .select("email");
+    results.expired_otps_deleted = expiredOtps?.length ?? 0;
 
     console.log("Cleanup results:", results);
 
@@ -96,7 +96,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("Cleanup error:", error);
     return new Response(
-      JSON.stringify({ success: false, error: error.message }),
+      JSON.stringify({ success: false, error: (error as Error).message }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 500,
