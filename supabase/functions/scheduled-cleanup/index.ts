@@ -71,12 +71,12 @@ serve(async (req) => {
         .in("message_id", oldIds);
     }
 
-    const { count: oldMsgCount } = await supabase
+    const { data: oldMsgData } = await supabase
       .from("global_messages")
       .delete()
       .lt("created_at", fifteenDaysAgo)
-      .select("id", { count: "exact", head: true });
-    results.old_lounge_messages_deleted = oldMsgCount ?? 0;
+      .select("id");
+    results.old_lounge_messages_deleted = oldMsgData?.length ?? 0;
 
     // 4. Delete expired OTP records (expires_at in the past)
     const now = new Date().toISOString();
