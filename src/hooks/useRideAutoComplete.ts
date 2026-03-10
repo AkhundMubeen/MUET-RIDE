@@ -22,7 +22,7 @@ export const useRideAutoComplete = ({
   onComplete,
 }: UseRideAutoCompleteProps) => {
   const { toast } = useToast();
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // THE SPAM GUARD: Remembers if we already handled this ride ID in this session
   const hasNotifiedRef = useRef<string | null>(null);

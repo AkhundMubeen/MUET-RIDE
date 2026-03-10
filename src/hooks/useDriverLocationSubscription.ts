@@ -52,7 +52,7 @@ export function useDriverLocationSubscription({
   const [hasArrived, setHasArrived] = useState(false);
   const lastUpdateTimeRef = useRef<number>(0);
   const pendingLocationRef = useRef<DriverLocation | null>(null);
-  const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const throttleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Throttled location update
   const updateDriverLocation = useCallback((newLocation: DriverLocation) => {

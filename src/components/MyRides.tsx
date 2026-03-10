@@ -60,8 +60,8 @@ const MyRides = ({ profileId }: MyRidesProps) => {
   const [chatState, setChatState] = useState<{ rideId: string; otherPersonName: string } | null>(null);
   const { toast } = useToast();
   const { triggerAlert } = useNotificationAlerts();
-  const rideTimeoutRefs = useRef<Map<string, NodeJS.Timeout>>(new Map());
-  const bidTimeoutRefs = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const rideTimeoutRefs = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const bidTimeoutRefs = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const previousBidsRef = useRef<Set<string>>(new Set());
 
   const handleOpenChat = (rideId: string, otherPersonName: string) => {

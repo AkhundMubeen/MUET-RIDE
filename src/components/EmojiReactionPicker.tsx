@@ -11,7 +11,7 @@ interface LongPressEmojiPickerProps {
 
 export const LongPressEmojiPicker = ({ onSelect, children, isMyMessage }: LongPressEmojiPickerProps) => {
   const [showPicker, setShowPicker] = useState(false);
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const handleTouchStart = useCallback((e: React.TouchEvent | React.MouseEvent) => {
