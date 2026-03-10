@@ -80,12 +80,12 @@ serve(async (req) => {
 
     // 4. Delete expired OTP records (expires_at in the past)
     const now = new Date().toISOString();
-    const { count: expiredOtps } = await supabase
+    const { data: expiredOtps } = await supabase
       .from("email_otps")
       .delete()
       .lt("expires_at", now)
-      .select("email", { count: "exact", head: true });
-    results.expired_otps_deleted = expiredOtps ?? 0;
+      .select("email");
+    results.expired_otps_deleted = expiredOtps?.length ?? 0;
 
     console.log("Cleanup results:", results);
 
