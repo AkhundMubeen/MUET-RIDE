@@ -46,13 +46,13 @@ serve(async (req) => {
 
     // 2. Delete expired bids (older than 60 seconds, still 'pending')
     const sixtySecsAgo = new Date(Date.now() - 60 * 1000).toISOString();
-    const { count: expiredBids } = await supabase
+    const { data: expiredBids } = await supabase
       .from("bids")
       .delete()
       .eq("status", "pending")
       .lt("created_at", sixtySecsAgo)
-      .select("id", { count: "exact", head: true });
-    results.expired_bids_deleted = expiredBids ?? 0;
+      .select("id");
+    results.expired_bids_deleted = expiredBids?.length ?? 0;
 
     // 3. Delete old lounge messages (older than 15 days) and their reactions
     const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
