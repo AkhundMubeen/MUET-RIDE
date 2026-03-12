@@ -220,7 +220,7 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
             department
           )
         `)
-        .eq("status", "pending")
+        .in("status", ["pending", "negotiating"])
         .order("created_at", { ascending: false });
 
       if (pendingError) throw pendingError;
