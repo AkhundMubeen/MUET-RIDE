@@ -116,17 +116,17 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
             <Menu className="h-6 w-6" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-[280px] p-0">
-          <SheetHeader className="p-6 bg-primary text-primary-foreground overflow-hidden">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="h-14 w-14 shrink-0 rounded-full bg-primary-foreground/20 flex items-center justify-center">
-                <User className="h-8 w-8" />
+        <SheetContent side="left" className="w-[320px] p-0">
+          <SheetHeader className="p-4 bg-primary text-primary-foreground">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-12 w-12 shrink-0 rounded-full bg-primary-foreground/20 flex items-center justify-center">
+                <User className="h-7 w-7" />
               </div>
               <div className="text-left min-w-0">
-                <SheetTitle className="text-primary-foreground font-semibold truncate">
+                <SheetTitle className="text-primary-foreground font-semibold truncate text-sm">
                   {profile?.full_name || "User"}
                 </SheetTitle>
-                <p className="text-xs text-primary-foreground/80 break-all">
+                <p className="text-[11px] text-primary-foreground/80 truncate">
                   {userEmail || ""}
                 </p>
               </div>
