@@ -126,7 +126,7 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
                 <SheetTitle className="text-primary-foreground font-semibold truncate">
                   {profile?.full_name || "User"}
                 </SheetTitle>
-                <p className="text-sm text-primary-foreground/80 truncate">
+                <p className="text-xs text-primary-foreground/80 break-all">
                   {userEmail || ""}
                 </p>
               </div>
