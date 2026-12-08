@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useMemo, useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useNotificationAlerts } from "@/hooks/useNotificationAlerts";
@@ -102,9 +102,7 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
   const { triggerAlert } = useNotificationAlerts();
 
   // Get all locations for coordinate lookup
-  const { locations: campusLocations } = useLocations("campus");
-  const { locations: cityLocations } = useLocations("city");
-  const allLocations = [...campusLocations, ...cityLocations];
+  const { allLocations } = useLocations("campus");
 
   // Get the first accepted ride for tracking
   const activeAcceptedRide = acceptedRides[0] || null;
@@ -117,12 +115,12 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
     ? allLocations.find(loc => loc.name === activeAcceptedRide.dropoff)
     : null;
 
-  const pickupCoords = pickupLocation 
+  const pickupCoords = useMemo(() => pickupLocation
     ? { latitude: Number(pickupLocation.latitude), longitude: Number(pickupLocation.longitude) }
-    : null;
-  const dropoffCoords = dropoffLocation
+    : null, [pickupLocation]);
+  const dropoffCoords = useMemo(() => dropoffLocation
     ? { latitude: Number(dropoffLocation.latitude), longitude: Number(dropoffLocation.longitude) }
-    : null;
+    : null, [dropoffLocation]);
 
   // Track driver location when they have an accepted ride
   const { currentLocation: driverCurrentLocation } = useDriverLocationTracking({
@@ -135,13 +133,16 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
   // Reset arrival state and close chat when ride changes
   useEffect(() => {
     setDriverHasArrived(false);
+  }, [activeAcceptedRide?.id]);
+
+  useEffect(() => {
     // Close chat if the current chatState.rideId no longer matches an accepted ride
     setChatState((prev) => {
       if (!prev) return null;
       const stillActive = acceptedRides.some((r) => r.id === prev.rideId);
       return stillActive ? prev : null;
     });
-  }, [activeAcceptedRide?.id, acceptedRides]);
+  }, [acceptedRides]);
 
   // Check if driver has arrived at pickup (within 50 meters)
   useEffect(() => {
@@ -207,10 +208,13 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
     setChatState(null);
   };
 
-  const fetchRides = async () => {
+  const currentFetch = useRef(0);
+  const fetchRides = useCallback(async () => {
+    if (!profileId) return;
+    const id = ++currentFetch.current;
     try {
-      // Fetch available pending rides
-      const { data: pendingData, error: pendingError } = await supabase
+      const [pending, accepted, bids] = await Promise.all([
+        supabase
         .from("rides")
         .select(`
           *,
@@ -221,25 +225,8 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
           )
         `)
         .in("status", ["pending", "negotiating"])
-        .order("created_at", { ascending: false });
-
-      if (pendingError) throw pendingError;
-
-      // Filter rides based on gender
-      let filteredRides = pendingData || [];
-      if (userGender !== "female") {
-        filteredRides = filteredRides.filter((r) => !r.gender_filter);
-      }
-      // Exclude own rides
-      if (profileId) {
-        filteredRides = filteredRides.filter((r) => r.passenger_id !== profileId);
-      }
-
-      setAvailableRides(filteredRides as RideWithPassenger[]);
-
-      // Fetch driver's accepted rides
-      if (profileId) {
-        const { data: acceptedData, error: acceptedError } = await supabase
+        .order("created_at", { ascending: false }),
+        supabase
           .from("rides")
           .select(`
             *,
@@ -256,14 +243,8 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
           `)
           .eq("driver_id", profileId)
           .eq("status", "accepted")
-          .order("created_at", { ascending: false });
-
-        if (acceptedError) throw acceptedError;
-
-        setAcceptedRides(acceptedData as RideWithPassenger[]);
-
-        // Fetch driver's own pending bids
-        const { data: bidsData, error: bidsError } = await supabase
+          .order("created_at", { ascending: false }),
+        supabase
           .from("bids")
           .select(`
             id,
@@ -284,18 +265,22 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
           `)
           .eq("driver_id", profileId)
           .eq("status", "pending")
-          .order("created_at", { ascending: false });
-
-        if (bidsError) throw bidsError;
-
-        setMyPendingBids((bidsData || []) as unknown as PendingBid[]);
-      }
-    } catch (error: any) {
-      console.error("Error fetching rides:", error);
+          .gt("created_at", new Date(Date.now() - 60_000).toISOString())
+          .order("created_at", { ascending: false }),
+      ]);
+      if (id !== currentFetch.current) return;
+      if (pending.error || accepted.error || bids.error) throw pending.error || accepted.error || bids.error;
+      const available = pending.data.filter(r =>
+        r.passenger_id !== profileId && (!r.gender_filter || userGender === "female"));
+      setAvailableRides(available as RideWithPassenger[]);
+      setAcceptedRides(accepted.data as RideWithPassenger[]);
+      setMyPendingBids(bids.data as unknown as PendingBid[]);
+    } catch {
+      toast({title:"Could not load rides",description:"Check your connection and refresh.",variant:"destructive"});
     } finally {
-      setLoading(false);
+      if (id === currentFetch.current) setLoading(false);
     }
-  };
+  }, [profileId, userGender, toast]);
 
   // Auto-complete ride after 30 minutes if driver doesn't manually complete
   useRideAutoComplete({
@@ -312,6 +297,8 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
 
   useEffect(() => {
     fetchRides();
+    let refresh: ReturnType<typeof setTimeout>;
+    const scheduleRefresh = () => { clearTimeout(refresh); refresh = setTimeout(fetchRides, 100); };
 
     // Subscribe to realtime updates for rides
     const ridesChannel = supabase
@@ -323,9 +310,7 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
           schema: "public",
           table: "rides",
         },
-        () => {
-          fetchRides();
-        }
+        scheduleRefresh
       )
       .subscribe();
 
@@ -339,17 +324,17 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
           schema: "public",
           table: "bids",
         },
-        () => {
-          fetchRides();
-        }
+        scheduleRefresh
       )
       .subscribe();
 
     return () => {
+      clearTimeout(refresh);
+      currentFetch.current++;
       supabase.removeChannel(ridesChannel);
       supabase.removeChannel(bidsChannel);
     };
-  }, [profileId, userGender]);
+  }, [fetchRides]);
 
   const handleAccept = async (rideId: string, price: number) => {
     if (!profileId) {
@@ -392,7 +377,7 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
       });
 
       fetchRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Accept ride error:", error);
       toast({
         title: "Error",
@@ -430,7 +415,7 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
         title: "Offer sent!",
         description: `Your offer of ${price} PKR has been sent`,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Bid error:", error);
       toast({
         title: "Error",
@@ -479,11 +464,11 @@ const DriverFeed = ({ profileId, userGender, onActiveRideMapStateChange }: Drive
 
 
       fetchRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error completing ride:", error);
       toast({
         title: "Error",
-        description: error.message,
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     }

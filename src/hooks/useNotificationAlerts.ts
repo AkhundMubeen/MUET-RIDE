@@ -12,7 +12,7 @@ const ALERT_PATTERNS: Record<AlertType, { vibration: number[]; frequency: number
 
 const playTone = (frequency: number, duration: number) => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
 

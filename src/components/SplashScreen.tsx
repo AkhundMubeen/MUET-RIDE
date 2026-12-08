@@ -9,12 +9,9 @@ const SplashScreen = ({ onComplete }: SplashScreenProps) => {
   const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsVisible(false);
-      setTimeout(onComplete, 500);
-    }, 2000);
-
-    return () => clearTimeout(timer);
+    const fade = window.setTimeout(() => setIsVisible(false), 450);
+    const finish = window.setTimeout(onComplete, 950);
+    return () => { window.clearTimeout(fade); window.clearTimeout(finish); };
   }, [onComplete]);
 
   return (

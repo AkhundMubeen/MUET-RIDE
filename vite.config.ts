@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "icons/icon-192.png", "icons/icon-512.png"],
+      includeAssets: [],
       manifest: {
         name: "MUET RIDE",
         short_name: "MUET Ride",
@@ -42,20 +42,10 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp}"],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "supabase-cache",
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 // 24 hours
-              }
-            }
-          }
-        ]
+        globPatterns: ["index.html", "assets/*.{js,css,png}", "icons/icon-512.png"],
+        // Never put authenticated API reads or location data in a shared browser cache.
+        globIgnores: ["assets/LiveMap-*", "assets/CommunityChat-*"],
+        cleanupOutdatedCaches: true,
       }
     })
   ].filter(Boolean),

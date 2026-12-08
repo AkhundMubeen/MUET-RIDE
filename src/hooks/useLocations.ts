@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface Location {
@@ -34,33 +35,22 @@ const getCampusDisplayName = (name: string): string => {
 // Campus locations allowed in City Commute tab
 const CITY_TAB_CAMPUS_ALLOWED = ["Muet-Main Gate", "Muet-(CL)", "Muet-(CC)"];
 
-export const useLocations = (rideType: "campus" | "city") => {
-  const [allLocations, setAllLocations] = useState<Location[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const emptyLocations: Location[] = [];
 
-  // Fetch all locations from database
-  useEffect(() => {
-    const fetchLocations = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("locations")
-          .select("*")
-          .order("name");
-
-        if (error) throw error;
-
-        setAllLocations(data as Location[]);
-      } catch (err: any) {
-        console.error("Error fetching locations:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchLocations();
-  }, []);
+export const useLocations = (rideType: "campus" | "city", enabled = true) => {
+  // The map and both ride panels use the same list. One query also deduplicates in-flight requests.
+  const { data: allLocations = emptyLocations, isLoading: loading, error: queryError } = useQuery({
+    queryKey: ["locations"],
+    enabled,
+    staleTime: 15 * 60 * 1000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from("locations")
+        .select("id, name, type, latitude, longitude").order("name").abortSignal(signal);
+      if (error) throw error;
+      return data as Location[];
+    },
+  });
+  const error = queryError?.message ?? null;
 
   // Filter and transform locations based on ride type
   const filteredLocations: DisplayLocation[] = useMemo(() => {

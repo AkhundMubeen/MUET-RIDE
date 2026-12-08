@@ -502,6 +502,10 @@ export type Database = {
       }
     }
     Functions: {
+      switch_ride_mode: { Args: { p_driver: boolean }; Returns: boolean }
+      accept_ride_bid: { Args: { p_ride_id: string; p_bid_id: string }; Returns: Json }
+      revise_ride_offer: { Args: { p_ride_id: string; p_price: number }; Returns: boolean }
+      cancel_open_ride: { Args: { p_ride_id: string }; Returns: boolean }
       accept_ride: {
         Args: { p_driver_id: string; p_final_price: number; p_ride_id: string }
         Returns: Json

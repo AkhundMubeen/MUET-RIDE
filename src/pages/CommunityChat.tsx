@@ -61,7 +61,7 @@ const SwipeableMessage = ({
   const x = useMotionValue(0);
   const replyIconOpacity = useTransform(x, [0, SWIPE_THRESHOLD], [0, 1]);
   const replyIconScale = useTransform(x, [0, SWIPE_THRESHOLD], [0.5, 1]);
-  const handleDragEnd = useCallback((_: any, info: PanInfo) => {
+  const handleDragEnd = useCallback((_: unknown, info: PanInfo) => {
     if (info.offset.x >= SWIPE_THRESHOLD) {
       onReply(message);
     }
@@ -161,7 +161,7 @@ const CommunityChat = () => {
   // Mark messages as seen when entering chat
   useEffect(() => {
     markAsSeen();
-  }, []);
+  }, [markAsSeen]);
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({
       behavior: "smooth"
@@ -257,18 +257,18 @@ const CommunityChat = () => {
       schema: "public",
       table: "global_messages"
     }, async payload => {
-      const newMsg = payload.new as any;
+      const newMsg = payload.new as Omit<Message, "profiles">;
       // Fetch sender profile from restricted view
       const { data: profile } = await supabase
-        .from("chat_sender_profiles" as any)
+        .from("chat_sender_profiles")
         .select("id, full_name, department")
         .eq("id", newMsg.user_id)
         .maybeSingle();
       const messageWithProfile = {
         ...newMsg,
-        profiles: profile ? { full_name: (profile as any).full_name, department: (profile as any).department } : { full_name: "Unknown", department: null },
+        profiles: profile ? { full_name: profile.full_name, department: profile.department } : { full_name: "Unknown", department: null },
       };
-      setMessages(prev => [...prev, messageWithProfile as Message]);
+      setMessages(prev => prev.some(m => m.id === newMsg.id) ? prev : [...prev, messageWithProfile as Message]);
     }).subscribe();
 
     // Set up realtime subscription for reactions
@@ -324,7 +324,7 @@ const CommunityChat = () => {
     channel.on("presence", {
       event: "sync"
     }, () => {
-      const state = channel.presenceState();
+      const state = channel.presenceState<{isTyping:boolean; name:string}>();
       const users: TypingUser[] = [];
 
       // Count all online users
@@ -332,7 +332,7 @@ const CommunityChat = () => {
       setOnlineCount(totalOnline);
       Object.entries(state).forEach(([key, presences]) => {
         if (key !== currentProfileId) {
-          const presence = (presences as any[])[0];
+          const presence = presences[0];
           if (presence?.isTyping) {
             users.push({
               id: key,
@@ -413,13 +413,13 @@ const CommunityChat = () => {
     const userIds = [...new Set((msgData || []).map((m) => m.user_id))];
     const { data: profiles } = userIds.length
       ? await supabase
-          .from("chat_sender_profiles" as any)
+          .from("chat_sender_profiles")
           .select("id, full_name, department")
           .in("id", userIds)
-      : { data: [] as any[] };
+      : { data: [] };
 
     const profileMap = new Map(
-      (profiles || []).map((p: any) => [p.id, { full_name: p.full_name, department: p.department }])
+      (profiles || []).map((p) => [p.id, { full_name: p.full_name, department: p.department }])
     );
 
     const messagesWithProfiles = (msgData || []).map((m) => ({

@@ -3,8 +3,10 @@
  * Maps internal database errors to user-friendly messages.
  */
 
-export const getPublicErrorMessage = (error: any): string => {
-  const message = error?.message?.toLowerCase() || '';
+export const getPublicErrorMessage = (error: unknown): string => {
+  const raw = typeof error === "object" && error && "message" in error && typeof error.message === "string"
+    ? error.message : "";
+  const message = raw.toLowerCase();
   
   // Map specific database errors to user-friendly messages
   if (message.includes('duplicate') || message.includes('unique')) {
@@ -32,7 +34,7 @@ export const getPublicErrorMessage = (error: any): string => {
     return 'Please enter a valid full name (2-100 characters)';
   }
   if (message.includes('invalid login credentials')) {
-    return 'No account found with these credentials. Please sign up first or check your email/password.';
+    return 'Check your email and password and try again.';
   }
   if (message.includes('invalid email') || message.includes('email')) {
     return 'Please enter a valid email address';

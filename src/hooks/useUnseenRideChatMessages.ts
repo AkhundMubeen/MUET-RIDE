@@ -61,7 +61,7 @@ export const useUnseenRideChatMessages = (rideId: string | undefined, currentPro
         },
         (payload) => {
           // Only increment if the message is from someone else AND chat is not open
-          if (payload.new && (payload.new as any).sender_id !== currentProfileId) {
+          if (payload.new && (payload.new as { sender_id: string }).sender_id !== currentProfileId) {
             if (!isChatOpenRef.current) {
               setUnseenCount((prev) => prev + 1);
             }

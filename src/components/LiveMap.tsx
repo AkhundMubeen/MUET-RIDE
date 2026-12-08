@@ -8,13 +8,16 @@ import "leaflet-routing-machine";
 import "leaflet-routing-machine/dist/leaflet-routing-machine.css";
 import { DisplayLocation } from "@/hooks/useLocations";
 
-// Extend L namespace for routing
-declare module "leaflet" {
-  namespace Routing {
-    function control(options: any): any;
-    function osrmv1(options: any): any;
-  }
+interface RoutingControl extends L.Control {
+  route(): void;
+  on(event: string, handler: () => void): this;
 }
+const routing = (L as typeof L & {
+  Routing: {
+    control(options: Record<string, unknown>): RoutingControl;
+    osrmv1(options: Record<string, unknown>): unknown;
+  };
+}).Routing;
 
 interface DriverLocationData {
   latitude: number;
@@ -107,8 +110,8 @@ const LiveMap = memo(({
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const clusterGroup = useRef<MarkerClusterGroup | null>(null);
-  const routingControl = useRef<any>(null);
-  const driverRoutingControl = useRef<any>(null);
+  const routingControl = useRef<RoutingControl>(null);
+  const driverRoutingControl = useRef<RoutingControl>(null);
   const driverMarker = useRef<L.Marker | null>(null);
   const pickupMarkerRef = useRef<L.Marker | null>(null);
   const dropoffMarkerRef = useRef<L.Marker | null>(null);
@@ -255,9 +258,7 @@ const LiveMap = memo(({
       map.current.boxZoom.enable();
       map.current.keyboard.enable();
       // Tap handler is only present on some mobile browsers
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const anyMap = map.current as any;
-      if (anyMap.tap?.enable) anyMap.tap.enable();
+      (map.current as L.Map & {tap?: L.Handler}).tap?.enable();
     };
 
     // Clean up overlays - with option to preserve driver marker for Phase 1 → Phase 2 transition
@@ -361,12 +362,12 @@ const LiveMap = memo(({
         // when the ride is accepted. We do NOT recalculate/update waypoints as driver moves.
         // Only the driver marker icon moves freely on top of the static blue route line.
         if (!hasDrawnInitialBlueRouteRef.current && !driverRoutingControl.current) {
-          const osrmRouter = L.Routing.osrmv1({
+          const osrmRouter = routing.osrmv1({
             serviceUrl: "https://router.project-osrm.org/route/v1",
             profile: "driving",
           });
 
-          const control = L.Routing.control({
+          const control = routing.control({
             router: osrmRouter,
             waypoints: [
               L.latLng(driverLatLng[0], driverLatLng[1]),
@@ -478,12 +479,12 @@ const LiveMap = memo(({
       // We do NOT recalculate/update waypoints as driver moves.
       // Only the driver marker icon moves freely on top of the static red route line.
       if (!hasDrawnPhase2RedRouteRef.current && !routingControl.current) {
-        const osrmRouter = L.Routing.osrmv1({
+        const osrmRouter = routing.osrmv1({
           serviceUrl: "https://router.project-osrm.org/route/v1",
           profile: "driving",
         });
 
-        const control = L.Routing.control({
+        const control = routing.control({
           router: osrmRouter,
           waypoints: [
             L.latLng(pickupLatLng[0], pickupLatLng[1]),
@@ -606,12 +607,12 @@ const LiveMap = memo(({
           Number(dropoffLocation.longitude),
         ];
 
-        const osrmRouter = L.Routing.osrmv1({
+        const osrmRouter = routing.osrmv1({
           serviceUrl: "https://router.project-osrm.org/route/v1",
           profile: "driving",
         });
 
-        const control = L.Routing.control({
+        const control = routing.control({
           router: osrmRouter,
           waypoints: [
             L.latLng(pickupLatLng[0], pickupLatLng[1]),

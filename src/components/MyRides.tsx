@@ -1,3 +1,4 @@
+import { acceptBid, reviseOffer, cancelRide } from "@/lib/rideActions";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -121,7 +122,7 @@ const MyRides = ({ profileId }: MyRidesProps) => {
       }));
 
       setRides(ridesWithFilteredBids);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error fetching my rides:", error);
     } finally {
       setLoading(false);
@@ -223,7 +224,7 @@ const MyRides = ({ profileId }: MyRidesProps) => {
       await supabase
         .from("bids")
         .delete()
-        .eq("id", bidId);
+        .eq("id", bidId).eq("status", "pending").throwOnError();
 
       fetchMyRides();
     } catch (error) {
@@ -233,17 +234,7 @@ const MyRides = ({ profileId }: MyRidesProps) => {
 
   const handleAutoCancel = async (rideId: string) => {
     try {
-      // Delete all bids associated with this ride
-      await supabase
-        .from("bids")
-        .delete()
-        .eq("ride_id", rideId);
-
-      await supabase
-        .from("rides")
-        .update({ status: "cancelled" })
-        .eq("id", rideId);
-
+      await cancelRide(rideId);
       toast({
         title: "Request expired",
         description: "Your ride request has been automatically cancelled",
@@ -258,26 +249,14 @@ const MyRides = ({ profileId }: MyRidesProps) => {
   const handleCancelRide = async (rideId: string) => {
     setCancelling(rideId);
     try {
-      // Delete all bids associated with this ride
-      await supabase
-        .from("bids")
-        .delete()
-        .eq("ride_id", rideId);
-
-      const { error } = await supabase
-        .from("rides")
-        .update({ status: "cancelled" })
-        .eq("id", rideId);
-
-      if (error) throw error;
-
+      await cancelRide(rideId);
       toast({
         title: "Ride cancelled",
         description: "Your ride request has been cancelled",
       });
 
       fetchMyRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Cancel ride error:", error);
       toast({
         title: "Error",
@@ -387,41 +366,9 @@ const MyRides = ({ profileId }: MyRidesProps) => {
     };
   }, [profileId]);
 
-  const handleAcceptBid = async (bidId: string, rideId: string, driverId: string) => {
+  const handleAcceptBid = async (bidId: string, rideId: string) => {
     try {
-      // Get bid price
-      const { data: bidData } = await supabase
-        .from("bids")
-        .select("counter_price")
-        .eq("id", bidId)
-        .single();
-
-      // Update bid status
-      await supabase
-        .from("bids")
-        .update({ status: "accepted" })
-        .eq("id", bidId);
-
-      // Decline other bids for this ride
-      await supabase
-        .from("bids")
-        .update({ status: "declined" })
-        .eq("ride_id", rideId)
-        .neq("id", bidId);
-
-      // Update ride
-      const { data: rideData } = await supabase
-        .from("rides")
-        .update({
-          status: "accepted",
-          driver_id: driverId,
-          final_price: bidData?.counter_price,
-        })
-        .eq("id", rideId)
-        .select("dropoff")
-        .single();
-
-
+      await acceptBid(rideId, bidId);
       triggerAlert("accept");
       toast({
         title: "Bid accepted!",
@@ -429,7 +376,7 @@ const MyRides = ({ profileId }: MyRidesProps) => {
       });
 
       fetchMyRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Accept bid error:", error);
       toast({
         title: "Error",
@@ -441,17 +388,16 @@ const MyRides = ({ profileId }: MyRidesProps) => {
 
   const handleDeclineBid = async (bidId: string) => {
     try {
-      await supabase
-        .from("bids")
-        .update({ status: "declined" })
-        .eq("id", bidId);
-
+      const {data, error} = await supabase.from("bids").update({status:"declined"})
+        .eq("id",bidId).eq("status","pending").select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("This bid is no longer pending.");
       toast({
         title: "Bid declined",
       });
 
       fetchMyRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Decline bid error:", error);
       toast({
         title: "Error",
@@ -463,34 +409,14 @@ const MyRides = ({ profileId }: MyRidesProps) => {
 
   const handlePassengerCounter = async (rideId: string, price: number) => {
     try {
-      // Update the ride's offered_price to reflect passenger's counter
-      const { error } = await supabase
-        .from("rides")
-        .update({ offered_price: price })
-        .eq("id", rideId);
-
-      if (error) throw error;
-
-      // Decline all existing pending bids (new negotiation round)
-      await supabase
-        .from("bids")
-        .update({ status: "countered" })
-        .eq("ride_id", rideId)
-        .eq("status", "pending");
-
-      // Set status back to pending so drivers can see and respond
-      await supabase
-        .from("rides")
-        .update({ status: "pending" })
-        .eq("id", rideId);
-
+      await reviseOffer(rideId, price);
       toast({
         title: "Counter offer sent!",
         description: `Your offer of ${price} PKR has been sent to drivers`,
       });
 
       fetchMyRides();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Counter offer error:", error);
       toast({
         title: "Error",

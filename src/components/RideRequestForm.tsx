@@ -141,7 +141,7 @@ const RideRequestForm = ({
       setFemaleOnly(false);
       setVehicleType("bike");
       setNote("");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Ride request error:", error);
       toast({
         title: "Error",

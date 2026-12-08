@@ -124,17 +124,7 @@ export function useDriverLocationTracking({
     lastUpdateRef.current = 0;
     lastCoordsRef.current = null;
 
-    // Get initial position immediately
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        updateLocation(position.coords.latitude, position.coords.longitude);
-      },
-      (error) => {
-        console.error("Error getting initial position:", error);
-      },
-      { enableHighAccuracy: true }
-    );
-
+    // watchPosition also delivers the initial fix. Avoid duplicate startup writes.
     // Watch position - throttling is handled in updateLocation
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
