@@ -1,4 +1,6 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { getPublicErrorMessage } from "@/lib/errorUtils";
+import { acceptBid, reviseOffer, cancelRide } from "@/lib/rideActions";
+import { useMemo, useEffect, useState, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useNotificationAlerts } from "@/hooks/useNotificationAlerts";
@@ -139,12 +141,12 @@ const PassengerRideView = ({
     ? activeRideLocations.find(loc => loc.name === activeRide.dropoff)
     : null;
 
-  const pickupCoords = pickupLocation 
+  const pickupCoords = useMemo(() => pickupLocation
     ? { latitude: Number(pickupLocation.latitude), longitude: Number(pickupLocation.longitude) }
-    : null;
-  const dropoffCoords = dropoffLocation
+    : null, [pickupLocation]);
+  const dropoffCoords = useMemo(() => dropoffLocation
     ? { latitude: Number(dropoffLocation.latitude), longitude: Number(dropoffLocation.longitude) }
-    : null;
+    : null, [dropoffLocation]);
 
   // Subscribe to driver location updates for accepted rides
   const { driverLocation, hasArrived } = useDriverLocationSubscription({
@@ -221,10 +223,10 @@ const PassengerRideView = ({
     if (selectedLocation && focusedField) {
       if (focusedField === "pickup") {
         setPickup(selectedLocation);
-        onSelectedLocationsChange?.(selectedLocation, dropoff);
+
       } else if (focusedField === "dropoff") {
         setDropoff(selectedLocation);
-        onSelectedLocationsChange?.(pickup, selectedLocation);
+
       }
     }
   }, [selectedLocation, focusedField]);
@@ -235,7 +237,9 @@ const PassengerRideView = ({
   }, [pickup, dropoff, onSelectedLocationsChange]);
 
   // Fetch active ride
-  const fetchActiveRide = async () => {
+  const currentFetch = useRef(0);
+  const fetchActiveRide = useCallback(async () => {
+    const request = ++currentFetch.current;
     if (!profileId) {
       setLoading(false);
       return;
@@ -275,6 +279,7 @@ const PassengerRideView = ({
         .limit(1)
         .maybeSingle();
 
+      if (request !== currentFetch.current) return;
       if (error) throw error;
 
       if (data) {
@@ -292,12 +297,12 @@ const PassengerRideView = ({
       } else {
         setActiveRide(null);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error fetching active ride:", error);
     } finally {
-      setLoading(false);
+      if (request === currentFetch.current) setLoading(false);
     }
-  };
+  }, [profileId]);
 
   // Auto-complete ride after 30 minutes if driver doesn't manually complete
   useRideAutoComplete({
@@ -322,9 +327,7 @@ const PassengerRideView = ({
         const remaining = Math.max(0, AUTO_CANCEL_TIMEOUT - elapsed);
         setCountdown(remaining);
         
-        if (remaining <= 0) {
-          handleAutoCancel();
-        }
+
       };
 
       updateCountdown();
@@ -339,6 +342,8 @@ const PassengerRideView = ({
         rideTimeoutRef.current = setTimeout(() => {
           handleAutoCancel();
         }, remaining);
+      } else {
+        handleAutoCancel();
       }
 
       return () => {
@@ -394,18 +399,21 @@ const PassengerRideView = ({
 
     return () => {
       bidTimeoutRefs.current.forEach((timeout) => clearTimeout(timeout));
+      bidTimeoutRefs.current.clear();
     };
   }, [activeRide?.bids]);
 
   // Realtime subscriptions
   useEffect(() => {
     fetchActiveRide();
+    let refresh: ReturnType<typeof setTimeout>;
+    const scheduleRefresh = () => { clearTimeout(refresh); refresh = setTimeout(fetchActiveRide, 100); };
 
     const ridesChannel = supabase
       .channel("passenger-ride-realtime")
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "rides" },
+        { event: "UPDATE", schema: "public", table: "rides", filter: `passenger_id=eq.${profileId}` },
         (payload) => {
           const updatedRide = payload.new as { id: string; status: string; passenger_id: string; dropoff: string };
           if (updatedRide.passenger_id === profileId && updatedRide.status === "completed") {
@@ -415,18 +423,18 @@ const PassengerRideView = ({
               description: `Your ride to ${updatedRide.dropoff} has been marked as completed.`,
             });
           }
-          fetchActiveRide();
+          scheduleRefresh();
         }
       )
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "rides" },
-        () => fetchActiveRide()
+        { event: "INSERT", schema: "public", table: "rides", filter: `passenger_id=eq.${profileId}` },
+        scheduleRefresh
       )
       .on(
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "rides" },
-        () => fetchActiveRide()
+        scheduleRefresh
       )
       .subscribe();
 
@@ -441,26 +449,28 @@ const PassengerRideView = ({
             previousBidsRef.current.add(newBid.id);
             triggerAlert("bid");
           }
-          fetchActiveRide();
+          scheduleRefresh();
         }
       )
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "bids" },
-        () => fetchActiveRide()
+        scheduleRefresh
       )
       .on(
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "bids" },
-        () => fetchActiveRide()
+        scheduleRefresh
       )
       .subscribe();
 
     return () => {
+      clearTimeout(refresh);
+      currentFetch.current++;
       supabase.removeChannel(ridesChannel);
       supabase.removeChannel(bidsChannel);
     };
-  }, [profileId]);
+  }, [profileId, fetchActiveRide, triggerAlert, toast]);
 
   const handleExpireBid = async (bidId: string, driverName?: string, price?: number) => {
     try {
@@ -470,7 +480,7 @@ const PassengerRideView = ({
           description: `Counter offer by ${driverName} of ${price} PKR expired!`,
         });
       }
-      await supabase.from("bids").delete().eq("id", bidId);
+      await supabase.from("bids").delete().eq("id", bidId).eq("status", "pending").throwOnError();
       fetchActiveRide();
     } catch (error) {
       console.error("Error expiring bid:", error);
@@ -480,8 +490,7 @@ const PassengerRideView = ({
   const handleAutoCancel = async () => {
     if (!activeRide) return;
     try {
-      await supabase.from("bids").delete().eq("ride_id", activeRide.id);
-      await supabase.from("rides").update({ status: "cancelled" }).eq("id", activeRide.id);
+      await cancelRide(activeRide.id);
       toast({
         title: "Request expired",
         description: "Your ride request has been automatically cancelled",
@@ -496,23 +505,16 @@ const PassengerRideView = ({
     if (!activeRide) return;
     setCancelling(true);
     try {
-      await supabase.from("bids").delete().eq("ride_id", activeRide.id);
-      const { error } = await supabase
-        .from("rides")
-        .update({ status: "cancelled" })
-        .eq("id", activeRide.id);
-
-      if (error) throw error;
-
+      await cancelRide(activeRide.id);
       toast({
         title: "Ride cancelled",
         description: "Your ride request has been cancelled",
       });
       fetchActiveRide();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -578,10 +580,10 @@ const PassengerRideView = ({
       setNote("");
 
       fetchActiveRide();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message || "Failed to request ride",
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -589,29 +591,9 @@ const PassengerRideView = ({
     }
   };
 
-  const handleAcceptBid = async (bidId: string, rideId: string, driverId: string) => {
+  const handleAcceptBid = async (bidId: string, rideId: string) => {
     try {
-      const { data: bidData } = await supabase
-        .from("bids")
-        .select("counter_price")
-        .eq("id", bidId)
-        .single();
-
-      await supabase.from("bids").update({ status: "accepted" }).eq("id", bidId);
-      await supabase.from("bids").update({ status: "declined" }).eq("ride_id", rideId).neq("id", bidId);
-
-      const { data: rideData } = await supabase
-        .from("rides")
-        .update({
-          status: "accepted",
-          driver_id: driverId,
-          final_price: bidData?.counter_price,
-        })
-        .eq("id", rideId)
-        .select("dropoff")
-        .single();
-
-
+      await acceptBid(rideId, bidId);
       triggerAlert("accept");
       toast({
         title: "Bid accepted!",
@@ -619,10 +601,10 @@ const PassengerRideView = ({
       });
 
       fetchActiveRide();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     }
@@ -630,13 +612,16 @@ const PassengerRideView = ({
 
   const handleDeclineBid = async (bidId: string) => {
     try {
-      await supabase.from("bids").update({ status: "declined" }).eq("id", bidId);
+      const {data, error} = await supabase.from("bids").update({status:"declined"})
+        .eq("id",bidId).eq("status","pending").select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("This bid is no longer pending.");
       toast({ title: "Bid declined" });
       fetchActiveRide();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     }
@@ -644,22 +629,17 @@ const PassengerRideView = ({
 
   const handlePassengerCounter = async (rideId: string, price: number) => {
     try {
-      const { error } = await supabase.from("rides").update({ offered_price: price }).eq("id", rideId);
-      if (error) throw error;
-
-      await supabase.from("bids").update({ status: "countered" }).eq("ride_id", rideId).eq("status", "pending");
-      await supabase.from("rides").update({ status: "pending" }).eq("id", rideId);
-
+      await reviseOffer(rideId, price);
       toast({
         title: "Counter offer sent!",
         description: `Your offer of ${price} PKR has been sent to drivers`,
       });
 
       fetchActiveRide();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: getPublicErrorMessage(error),
         variant: "destructive",
       });
     }

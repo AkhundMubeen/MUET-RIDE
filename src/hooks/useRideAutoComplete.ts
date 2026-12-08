@@ -105,5 +105,5 @@ export const useRideAutoComplete = ({
         hasNotifiedRef.current = null;
       }
     }
-  }, [rideId, rideStatus, rideCreatedAt, isDriver, toast, onComplete]);
+  }, [rideId, rideStatus, rideCreatedAt, isDriver, driverProfileId, toast, onComplete]);
 };

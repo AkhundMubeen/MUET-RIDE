@@ -1,1 +1,7 @@
 project_id = "kkbuaqoehzmucybqoocd"
+# Signup and recovery occur before a session exists. Deletion verifies the session inside the handler.
+[functions.send-otp-email]
+verify_jwt = false
+
+[functions.verify-otp]
+verify_jwt = false

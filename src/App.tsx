@@ -4,9 +4,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
-import CommunityChat from "./pages/CommunityChat";
+import { lazy, Suspense } from "react";
 import NotFound from "./pages/NotFound";
 
+const CommunityChat = lazy(() => import("./pages/CommunityChat"));
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -17,7 +18,7 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
-          <Route path="/chat" element={<CommunityChat />} />
+          <Route path="/chat" element={<Suspense fallback={<p role="status">Loading chat…</p>}><CommunityChat /></Suspense>} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

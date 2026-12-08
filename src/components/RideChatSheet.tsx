@@ -71,7 +71,7 @@ const SwipeableMessage = ({
   const replyIconOpacity = useTransform(x, [0, SWIPE_THRESHOLD], [0, 1]);
   const replyIconScale = useTransform(x, [0, SWIPE_THRESHOLD], [0.5, 1]);
 
-  const handleDragEnd = useCallback((_: any, info: PanInfo) => {
+  const handleDragEnd = useCallback((_: unknown, info: PanInfo) => {
     if (info.offset.x >= SWIPE_THRESHOLD) {
       onReply(message);
     }
@@ -366,12 +366,12 @@ const RideChatSheet = ({
 
     channel
       .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState();
+        const state = channel.presenceState<{isTyping:boolean; name:string}>();
         const users: TypingUser[] = [];
 
         Object.entries(state).forEach(([key, presences]) => {
           if (key !== currentProfileId) {
-            const presence = (presences as any[])[0];
+            const presence = presences[0];
             if (presence?.isTyping) {
               users.push({ id: key, name: presence.name || otherPersonName });
             }

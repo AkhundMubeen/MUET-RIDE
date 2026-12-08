@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { sendOtp, verifyOtp, otpMessage } from "@/lib/otp";
+import { useOtpTimer } from "@/hooks/useOtpTimer";
+import { useState, useEffect } from "react";
 import { Eye, EyeOff, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +20,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
-import { getPublicErrorMessage } from "@/lib/errorUtils";
 import muetLogo from "@/assets/app-logo.png";
 
 const DEPARTMENTS = [
@@ -72,11 +73,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
   const [showOtpInput, setShowOtpInput] = useState(false);
   const [otp, setOtp] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
-  const [pendingUserData, setPendingUserData] = useState<any>(null);
-  const [pendingPassword, setPendingPassword] = useState("");
-  const [isExistingUser, setIsExistingUser] = useState(false);
-  const [otpExpiresAt, setOtpExpiresAt] = useState<Date | null>(null);
-  const [timeRemaining, setTimeRemaining] = useState<number>(0);
+  const timer = useOtpTimer(showOtpInput);
+  const timeRemaining = timer.remaining;
   const { toast } = useToast();
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
 
@@ -124,25 +122,6 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
     }
   };
 
-  // OTP countdown timer
-  useEffect(() => {
-    if (!otpExpiresAt || !showOtpInput) {
-      setTimeRemaining(0);
-      return;
-    }
-
-    const updateTimer = () => {
-      const now = new Date();
-      const remaining = Math.max(0, Math.floor((otpExpiresAt.getTime() - now.getTime()) / 1000));
-      setTimeRemaining(remaining);
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-
-    return () => clearInterval(interval);
-  }, [otpExpiresAt, showOtpInput]);
-
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -180,7 +159,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
 
     try {
       if (isSignUp) {
-        if (!fullName || !phone || !department || !gender) {
+        if (fullName.trim().length < 2 || fullName.trim().length > 100 || !phone || !department || !gender) {
           toast({
             title: "Missing information",
             description: "Please fill in all fields",
@@ -190,7 +169,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           return;
         }
 
-        if (phone.length !== 11) {
+        if (!/^03\d{9}$/.test(phone)) {
           setPhoneError("Phone number must be exactly 11 digits (03XX-XXXXXXX)");
           setLoading(false);
           return;
@@ -198,7 +177,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
         setPhoneError("");
 
         // Split at '@' to extract only the roll number if they typed the full email
-        const cleanId = email.replace('@students.muet.edu.pk', '').split('@')[0].trim();
+        const cleanId = email.trim().toLowerCase().replace(/@students\.muet\.edu\.pk$/, '');
         const muetPattern = /^\d{2}[a-z]+\d+$/i;
         if (!muetPattern.test(cleanId)) {
           toast({
@@ -211,18 +190,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
         }
         const fullEmail = `${cleanId}@students.muet.edu.pk`;
         
-        // Send OTP via our custom edge function
-        const { data, error } = await supabase.functions.invoke("send-otp-email", {
-          body: { 
-            email: fullEmail, 
-            name: fullName,
-            action: "signup"
-          },
-        });
-
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-
+        const data = await sendOtp(fullEmail, "signup");
         // Case A: User exists AND is verified - stop here
         if (data?.userExists && data?.userConfirmed) {
           toast({
@@ -236,29 +204,17 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           return;
         }
 
-        // Case B: User exists but unverified (retry) - proceed with OTP
-        // Case C: New user - proceed with OTP
-        setIsExistingUser(data?.userExists || false);
-
-        // Store user data for later
         setPendingEmail(fullEmail);
-        setPendingUserData({
-          full_name: fullName,
-          phone,
-          department,
-          gender,
-        });
-        setPendingPassword(password);
+        setOtp("");
+        timer.start(data);
         setShowOtpInput(true);
-        setOtpExpiresAt(new Date(Date.now() + 10 * 60 * 1000)); // 10 minutes from now
-        
         toast({
           title: "Verification code sent!",
           description: "Check your MUET Outlook Mail for the 6-digit code.",
         });
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email,
+          email: email.trim().toLowerCase(),
           password,
         });
 
@@ -269,28 +225,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
         });
         onSuccess();
       }
-    } catch (error: any) {
-      console.error("Auth error full:", JSON.stringify(error, null, 2));
-      console.error("Auth error message:", error?.message);
-      console.error("Auth error code:", error?.code);
-      
-      const errMsg = (error?.message || '').toLowerCase();
-      const errCode = (error?.code || '').toLowerCase();
-      
-      // Handle sign-in specific errors
-      if (!isSignUp && (errMsg.includes('invalid login credentials') || errCode === 'invalid_credentials')) {
-        toast({
-          title: "Account not found",
-          description: "No account found with these credentials. Please sign up first or check your email/password.",
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: getPublicErrorMessage(error),
-          variant: "destructive",
-        });
-      }
+    } catch (error) {
+      toast({ title: "Could not continue", description: otpMessage(error), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -301,32 +237,17 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
     setLoading(true);
 
     try {
-      // Send OTP for password reset
-      const { data, error } = await supabase.functions.invoke("send-otp-email", {
-        body: { 
-          email, 
-          action: "reset"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      setPendingEmail(email);
+      const normalized = email.trim().toLowerCase();
+      const data = await sendOtp(normalized, "reset");
+      setPendingEmail(normalized);
+      setOtp("");
+      setPassword("");
+      setConfirmPassword("");
+      timer.start(data);
       setShowOtpInput(true);
-      setOtpExpiresAt(new Date(Date.now() + 10 * 60 * 1000)); // 10 minutes from now
-      
-      toast({
-        title: "Verification code sent!",
-        description: "Check your MUET Outlook Mail for the 6-digit code.",
-      });
-    } catch (error: any) {
-      console.error("Password reset error:", error);
-      toast({
-        title: "Error",
-        description: getPublicErrorMessage(error),
-        variant: "destructive",
-      });
+      toast({title: "Check your MUET inbox", description: "If the address is registered, a six-digit code will arrive shortly."});
+    } catch (error) {
+      toast({ title: "Could not request code", description: otpMessage(error), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -364,81 +285,23 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
 
     setLoading(true);
     try {
-      // Verify OTP via our custom edge function
-      const { data, error } = await supabase.functions.invoke("verify-otp", {
-        body: { 
-          email: pendingEmail, 
-          otp,
-          userData: pendingUserData,
-          password: isForgotPassword ? password : pendingPassword,
-          userExists: isExistingUser,
-          action: isForgotPassword ? "reset" : "signup"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      // Handle password reset success
-      if (data?.passwordReset) {
-        toast({
-          title: "Password reset successful!",
-          description: "Please sign in with your new password.",
-        });
-        setShowOtpInput(false);
-        setIsForgotPassword(false);
-        setEmail(pendingEmail);
-        setPassword("");
-        setConfirmPassword("");
-        return;
-      }
-
-      // Handle password update case (existing user in signup flow)
-      if (data?.passwordUpdated) {
-        toast({
-          title: "Password updated!",
-          description: "Please sign in with your new password.",
-        });
-        setShowOtpInput(false);
-        setIsSignUp(false);
-        // Use full email for sign-in mode
-        setEmail(pendingEmail);
-        setPassword("");
-        setIsExistingUser(false);
-        return;
-      }
-      if (data?.userExists && !data?.passwordUpdated) {
-        toast({
-          title: "Account already exists",
-          description: "Please sign in with your password.",
-        });
-        setShowOtpInput(false);
-        setIsSignUp(false);
-        // Use full email for sign-in mode
-        setEmail(pendingEmail);
-        setIsExistingUser(false);
-        return;
-      }
-
+      const data = await verifyOtp(isForgotPassword
+        ? {action:"reset", email:pendingEmail, otp, password}
+        : {action:"signup", email:pendingEmail, otp, password,
+            userData:{full_name:fullName.trim(), phone, gender, department}});
       toast({
-        title: "Account created!",
-        description: "Please sign in with your email and password.",
+        title: data.passwordReset ? "Password reset successful!" : data.userExists ? "Account already exists" : "Account created!",
+        description: data.userExists ? "Sign in or use Forgot Password to reset your password." : "Sign in with your email and password.",
       });
-      
-      // Switch to login mode
       setShowOtpInput(false);
+      setIsForgotPassword(false);
       setIsSignUp(false);
-      // Use full email for sign-in mode
       setEmail(pendingEmail);
       setPassword("");
-      setIsExistingUser(false);
-    } catch (error: any) {
-      console.error("OTP verification error:", error);
-      toast({
-        title: "Verification failed",
-        description: getPublicErrorMessage(error),
-        variant: "destructive",
-      });
+      setConfirmPassword("");
+      setOtp("");
+    } catch (error) {
+      toast({ title: "Verification failed", description: otpMessage(error), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -447,30 +310,13 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
   const handleResendOtp = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-otp-email", {
-        body: { 
-          email: pendingEmail, 
-          name: pendingUserData?.full_name || "Student",
-          action: isForgotPassword ? "reset" : "signup"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      setOtpExpiresAt(new Date(Date.now() + 10 * 60 * 1000)); // Reset timer
-      setOtp(""); // Clear old OTP
-      toast({
-        title: "Code resent!",
-        description: "Check your MUET Outlook Mail for the new code.",
-      });
-    } catch (error: any) {
-      console.error("Resend OTP error:", error);
-      toast({
-        title: "Error",
-        description: getPublicErrorMessage(error),
-        variant: "destructive",
-      });
+      const data = await sendOtp(pendingEmail, isForgotPassword ? "reset" : "signup");
+      timer.start(data);
+      setOtp("");
+      toast({title:"Check your MUET inbox", description:"Use the latest six-digit code."});
+    } catch (error) {
+      timer.onError(error);
+      toast({title:"Could not resend code", description:otpMessage(error), variant:"destructive"});
     } finally {
       setLoading(false);
     }
@@ -491,7 +337,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
               {isForgotPassword ? "Reset Password" : "Verify Your Email"}
             </h1>
             <p className="text-sm text-muted-foreground mt-2">
-              Enter the 6-digit code sent to
+              {isForgotPassword ? "If registered, check for a six-digit code at" : "Enter the six-digit code sent to"}
             </p>
             <p className="text-sm font-medium text-primary mt-1">{pendingEmail}</p>
             
@@ -513,6 +359,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           <div className="flex justify-center">
             <InputOTP
               maxLength={6}
+              inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*"
+              aria-label="Verification code"
               value={otp}
               onChange={(value) => setOtp(value)}
             >
@@ -577,7 +425,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
 
           <Button
             onClick={handleVerifyOtp}
-            disabled={loading || otp.length !== 6 || (isForgotPassword && (!password || password !== confirmPassword))}
+            disabled={loading || !timeRemaining || otp.length !== 6 || (isForgotPassword && (!password || password !== confirmPassword))}
             className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
           >
             {loading ? "Please wait..." : isForgotPassword ? "Reset Password" : "Verify Email"}
@@ -590,10 +438,10 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
             <button
               type="button"
               onClick={handleResendOtp}
-              disabled={loading}
+              disabled={loading || timer.resendIn > 0}
               className="text-primary font-semibold hover:underline text-sm"
             >
-              Resend Code
+              {timer.resendIn ? `Resend in ${timer.resendIn}s` : "Resend Code"}
             </button>
           </div>
 
@@ -601,6 +449,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
             type="button"
             onClick={() => {
               setShowOtpInput(false);
+              setIsForgotPassword(false);
               setOtp("");
               setPassword("");
               setConfirmPassword("");
@@ -724,7 +573,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
               <div className="space-y-2">
                 <Label htmlFor="department">Department</Label>
                 <Select value={department} onValueChange={setDepartment}>
-                  <SelectTrigger className="h-12 rounded-xl">
+                  <SelectTrigger id="department" className="h-12 rounded-xl">
                     <SelectValue placeholder="Select your department" />
                   </SelectTrigger>
                   <SelectContent>
@@ -740,7 +589,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
               <div className="space-y-2">
                 <Label htmlFor="gender">Gender</Label>
                 <Select value={gender} onValueChange={setGender}>
-                  <SelectTrigger className="h-12 rounded-xl">
+                  <SelectTrigger id="gender" className="h-12 rounded-xl">
                     <SelectValue placeholder="Select your gender" />
                   </SelectTrigger>
                   <SelectContent>
@@ -754,7 +603,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="email">{isSignUp ? "Student ID" : "Email"}</Label>
+            <Label htmlFor={isSignUp ? "studentId" : "email"}>{isSignUp ? "Student ID" : "Email"}</Label>
             {isSignUp ? (
               <div className="flex h-12 rounded-xl border border-input bg-background overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
           
@@ -763,11 +612,10 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
                   type="text"
                   placeholder="E.g: 24cse199"
                   value={email}
-                  maxLength={11} // 1. STOPS them from typing "students" after the roll number
+                  autoComplete="username"
                   onChange={(e) => {
-                  // 2. KILLS any symbol (like @) immediately. Only letters & numbers allowed.
-                  const value = e.target.value.replace(/[^a-z0-9]/gi, '').toLowerCase().trim();
-                  setEmail(value);
+                    const input = e.target.value.trim().toLowerCase();
+                    setEmail(input.replace(/@students\.muet\.edu\.pk$/, ""));
                   }}
                 className="h-full border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
                 required
@@ -796,6 +644,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
                 placeholder={isSignUp ? "Create password" : "Enter password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -824,7 +673,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           {!isSignUp && (
             <button
               type="button"
-              onClick={() => setIsForgotPassword(true)}
+              disabled={loading}
+              onClick={() => { setPassword(""); setIsForgotPassword(true); }}
               className="w-full text-center text-sm text-primary hover:underline"
             >
               Forgot Password?
@@ -837,6 +687,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
           <button
             type="button"
             onClick={() => {
+              if (loading) return;
+              setPassword("");
               setIsSignUp(!isSignUp);
               // Clear email when toggling to avoid partial ID in wrong mode
               setEmail("");

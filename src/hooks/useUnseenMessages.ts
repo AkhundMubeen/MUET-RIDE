@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const LAST_SEEN_KEY = "chat_last_seen";
@@ -6,16 +6,16 @@ const LAST_SEEN_KEY = "chat_last_seen";
 export const useUnseenMessages = () => {
   const [unseenCount, setUnseenCount] = useState(0);
 
-  const getLastSeen = (): string => {
+  const getLastSeen = useCallback((): string => {
     return localStorage.getItem(LAST_SEEN_KEY) || new Date(0).toISOString();
-  };
+  }, []);
 
-  const markAsSeen = () => {
+  const markAsSeen = useCallback(() => {
     localStorage.setItem(LAST_SEEN_KEY, new Date().toISOString());
     setUnseenCount(0);
-  };
+  }, []);
 
-  const fetchUnseenCount = async () => {
+  const fetchUnseenCount = useCallback(async () => {
     const lastSeen = getLastSeen();
     
     const { count, error } = await supabase
@@ -26,7 +26,7 @@ export const useUnseenMessages = () => {
     if (!error && count !== null) {
       setUnseenCount(count);
     }
-  };
+  }, [getLastSeen]);
 
   useEffect(() => {
     fetchUnseenCount();
@@ -50,7 +50,7 @@ export const useUnseenMessages = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchUnseenCount]);
 
   return { unseenCount, markAsSeen };
 };

@@ -1,3 +1,6 @@
+import { getPublicErrorMessage } from "@/lib/errorUtils";
+import { sendOtp, verifyOtp, otpMessage } from "@/lib/otp";
+import { useOtpTimer } from "@/hooks/useOtpTimer";
 import { useState, useEffect } from "react";
 import { Settings, User, Phone, Building, Users, Lock, Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -108,6 +111,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteOtpSent, setDeleteOtpSent] = useState(false);
   const [deleteOtp, setDeleteOtp] = useState("");
+  const resetTimer = useOtpTimer(showOtpInput);
+  const deleteTimer = useOtpTimer(deleteOtpSent);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
@@ -203,8 +208,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
       toast.success(`${field.replace("_", " ")} updated successfully!`);
       setEditingField(null);
       await fetchProfile();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update");
+    } catch (error) {
+      toast.error(getPublicErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -245,8 +250,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
       setPasswordDialogOpen(false);
       setOldPassword("");
       setNewPassword("");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to change password");
+    } catch (error) {
+      toast.error(getPublicErrorMessage(error));
     } finally {
       setPasswordLoading(false);
     }
@@ -255,20 +260,13 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
   const handleForgotPasswordSendOtp = async () => {
     setForgotPasswordLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-otp-email", {
-        body: { 
-          email: forgotPasswordEmail, 
-          action: "reset"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
+      resetTimer.start(await sendOtp(forgotPasswordEmail, "reset"));
+      setOtp("");
       setShowOtpInput(true);
       toast.success("Verification code sent to your email!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send verification code");
+    } catch (error) {
+      resetTimer.onError(error);
+      toast.error(otpMessage(error));
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -292,18 +290,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
 
     setForgotPasswordLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("verify-otp", {
-        body: { 
-          email: forgotPasswordEmail, 
-          otp,
-          password: forgotNewPassword,
-          action: "reset"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
+      await verifyOtp({email:forgotPasswordEmail, otp, password:forgotNewPassword, action:"reset"});
       toast.success("Password reset successfully!");
       setShowForgotPassword(false);
       setShowOtpInput(false);
@@ -311,8 +298,9 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
       setForgotNewPassword("");
       setForgotConfirmPassword("");
       setPasswordDialogOpen(false);
-    } catch (error: any) {
-      toast.error(error.message || "Verification failed");
+    } catch (error) {
+      resetTimer.onError(error);
+      toast.error(otpMessage(error));
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -334,20 +322,13 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
     
     setDeleteLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-otp-email", {
-        body: { 
-          email: userEmail, 
-          action: "delete"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
+      deleteTimer.start(await sendOtp(userEmail,"delete"));
+      setDeleteOtp("");
       setDeleteOtpSent(true);
       toast.success("Verification code sent to your email!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send verification code");
+    } catch (error) {
+      deleteTimer.onError(error);
+      toast.error(otpMessage(error));
     } finally {
       setDeleteLoading(false);
     }
@@ -361,17 +342,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
 
     setDeleteLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("verify-otp", {
-        body: { 
-          email: userEmail, 
-          otp: deleteOtp,
-          action: "delete"
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
+      await verifyOtp({email:userEmail, otp:deleteOtp, action:"delete"});
       toast.success("Account deleted successfully. Goodbye!");
       
       // Sign out the user
@@ -380,8 +351,9 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
       // Close dialogs
       setDeleteDialogOpen(false);
       onOpenChange(false);
-    } catch (error: any) {
-      toast.error(error.message || "Verification failed");
+    } catch (error) {
+      deleteTimer.onError(error);
+      toast.error(otpMessage(error));
     } finally {
       setDeleteLoading(false);
     }
@@ -739,12 +711,19 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   <div className="space-y-2">
                     <Label>Verification Code</Label>
                     <Input
+                      inputMode="numeric" autoComplete="one-time-code"
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="Enter 6-digit code"
                       maxLength={6}
                       className="text-center text-lg tracking-widest"
                     />
+                    <button type="button" onClick={handleForgotPasswordSendOtp}
+                      disabled={forgotPasswordLoading || resetTimer.resendIn > 0}
+                      className="text-sm text-primary disabled:text-muted-foreground">
+                      {resetTimer.resendIn ? `Resend in ${resetTimer.resendIn}s` : "Resend code"}
+                    </button>
+                    {!resetTimer.remaining && <p role="alert">Code expired. Request a new code.</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -788,7 +767,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   <Button
                     className="w-full"
                     onClick={handleForgotPasswordVerify}
-                    disabled={forgotPasswordLoading}
+                    disabled={forgotPasswordLoading || !resetTimer.remaining || otp.length !== 6}
                   >
                     {forgotPasswordLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -872,19 +851,26 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
               <div className="space-y-2">
                 <Label>Verification Code</Label>
                 <Input
-                  value={deleteOtp}
+                  inputMode="numeric" autoComplete="one-time-code"
+                      value={deleteOtp}
                   onChange={(e) => setDeleteOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="Enter 6-digit code"
                   maxLength={6}
                   className="text-center text-lg tracking-widest"
                 />
+                    <button type="button" onClick={handleDeleteSendOtp}
+                      disabled={deleteLoading || deleteTimer.resendIn > 0}
+                      className="text-sm text-primary disabled:text-muted-foreground">
+                      {deleteTimer.resendIn ? `Resend in ${deleteTimer.resendIn}s` : "Resend code"}
+                    </button>
+                    {!deleteTimer.remaining && <p role="alert">Code expired. Request a new code.</p>}
               </div>
 
               <Button
                 variant="destructive"
                 className="w-full"
                 onClick={handleDeleteVerify}
-                disabled={deleteLoading}
+                disabled={deleteLoading || !deleteTimer.remaining || deleteOtp.length !== 6}
               >
                 {deleteLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />

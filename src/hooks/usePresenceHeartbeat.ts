@@ -1,32 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export const usePresenceHeartbeat = (profileId: string | null, isDriverMode: boolean) => {
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
+export function usePresenceHeartbeat(profileId: string | null) {
   useEffect(() => {
     if (!profileId) return;
-
-    const updatePresence = async () => {
-      await supabase
-        .from("profiles")
-        .update({
-          last_seen: new Date().toISOString(),
-          is_driver_mode: isDriverMode,
-        })
-        .eq("id", profileId);
+    const heartbeat = async () => {
+      if (document.visibilityState !== "visible") return;
+      await supabase.from("profiles").update({last_seen:new Date().toISOString()}).eq("id",profileId);
     };
-
-    // Update immediately
-    updatePresence();
-
-    // Then update every 60 seconds
-    intervalRef.current = setInterval(updatePresence, 60000);
-
+    void heartbeat();
+    const interval = window.setInterval(heartbeat,60_000);
+    document.addEventListener("visibilitychange",heartbeat);
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange",heartbeat);
     };
-  }, [profileId, isDriverMode]);
-};
+  },[profileId]);
+}

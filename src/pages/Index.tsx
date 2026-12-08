@@ -1,18 +1,22 @@
-import { useEffect, useState, useCallback } from "react";
+import { lazy, Suspense, useRef, useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import SplashScreen from "@/components/SplashScreen";
 import AppHeader from "@/components/AppHeader";
 import BottomSheet from "@/components/BottomSheet";
-import PassengerRideView from "@/components/PassengerRideView";
-import DriverFeed from "@/components/DriverFeed";
+
+
 import AuthForm from "@/components/AuthForm";
-import LiveMap from "@/components/LiveMap";
+
 import { usePresenceHeartbeat } from "@/hooks/usePresenceHeartbeat";
 import { useBidExpiryNotifications } from "@/hooks/useBidExpiryNotifications";
 import { useBidAcceptedNotifications } from "@/hooks/useBidAcceptedNotifications";
 import { useLocations } from "@/hooks/useLocations";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
+
+const PassengerRideView = lazy(() => import("@/components/PassengerRideView"));
+const DriverFeed = lazy(() => import("@/components/DriverFeed"));
+const LiveMap = lazy(() => import("@/components/LiveMap"));
 
 interface ActiveRideMapState {
   driverLocation: { latitude: number; longitude: number } | null;
@@ -30,10 +34,9 @@ const Index = () => {
   const [user, setUser] = useState<User | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [userGender, setUserGender] = useState<string | null>(null);
-  const [isDriverMode, setIsDriverMode] = useState(() => {
-    const savedMode = localStorage.getItem('userMode');
-    return savedMode === 'driver';
-  });
+  const [isDriverMode, setIsDriverMode] = useState(false);
+  const changingMode = useRef(false);
+  const [profileError, setProfileError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Map interaction state
@@ -53,7 +56,7 @@ const Index = () => {
   });
 
   // Get locations based on current ride type
-  const { locations } = useLocations(rideType);
+  const { locations } = useLocations(rideType, !!user);
 
   // Handle location selection from map
   const handleLocationSelect = useCallback((locationName: string) => {
@@ -88,122 +91,68 @@ const Index = () => {
     setActiveRideMapState(state);
   }, []);
 
-  // Persist driver mode to localStorage - check for active rides/bids first
-  const handleModeChange = (newMode: boolean) => {
-    const previousMode = isDriverMode;
-    
-    // Optimistically update immediately for smooth UX
-    setIsDriverMode(newMode);
-    localStorage.setItem('userMode', newMode ? 'driver' : 'passenger');
-
-    // Then validate in background and revert if needed
-    (async () => {
-      // Check when switching TO driver mode (passenger has active ride)
-      if (newMode && profileId) {
-        const { data: activeRide } = await supabase
-          .from("rides")
-          .select("id, status")
-          .eq("passenger_id", profileId)
-          .in("status", ["pending", "negotiating", "accepted"])
-          .maybeSingle();
-
-        if (activeRide) {
-          // Revert the change
-          setIsDriverMode(previousMode);
-          localStorage.setItem('userMode', previousMode ? 'driver' : 'passenger');
-          toast({
-            title: "Cannot switch to Driver Mode",
-            description: activeRide.status === "accepted" 
-              ? "You have an accepted ride in progress." 
-              : "You have a pending ride request.",
-            variant: "destructive",
-          });
-          return;
-        }
+  const handleModeChange = async (next: boolean) => {
+    if (!profileId || changingMode.current) return;
+    changingMode.current = true;
+    try {
+      const {data, error} = await supabase.rpc("switch_ride_mode", { p_driver: next });
+      if (error) throw error;
+      if (!data) {
+        toast({title: "Cannot switch modes", description: next
+          ? "Finish or cancel your current ride request first."
+          : "Finish your active ride or wait for your pending offer to expire.", variant:"destructive"});
+        return;
       }
-
-      // Check when switching FROM driver mode - only block if in "engaged state"
-      if (!newMode && profileId) {
-        // Active Bid = a pending counter-offer the driver sent for a ride that is still active
-        const { data: pendingBids } = await supabase
-          .from("bids")
-          .select("id, created_at, ride:rides!bids_ride_id_fkey(status)")
-          .eq("driver_id", profileId)
-          .eq("status", "pending")
-          .limit(10);
-
-        const hasPendingBid =
-          (pendingBids ?? []).some((b: any) =>
-            ["pending", "negotiating", "accepted", "arrived", "in_progress"].includes(
-              b?.ride?.status,
-            ),
-          );
-
-        // Active Ride = driver is assigned to an ongoing ride
-        const { data: activeRide } = await supabase
-          .from("rides")
-          .select("id")
-          .eq("driver_id", profileId)
-          .in("status", ["accepted", "arrived", "in_progress"])
-          .limit(1)
-          .maybeSingle();
-
-        if (hasPendingBid || activeRide) {
-          // Revert the change
-          setIsDriverMode(previousMode);
-          localStorage.setItem('userMode', previousMode ? 'driver' : 'passenger');
-          toast({
-            title: "Cannot switch modes",
-            description:
-              "Cannot switch modes while you have a pending offer or active ride.",
-            variant: "destructive",
-          });
-          return;
-        }
-      }
-    })();
-  };
-
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setTimeout(() => fetchProfile(session.user.id), 0);
-        } else {
-          setProfileId(null);
-          setUserGender(null);
-        }
-        setLoading(false);
-      }
-    );
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      }
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const fetchProfile = async (userId: string) => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, gender")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (data) {
-      setProfileId(data.id);
-      setUserGender(data.gender);
+      setIsDriverMode(next);
+    } catch {
+      toast({title:"Could not change mode",description:"Check your connection and try again.",variant:"destructive"});
+    } finally {
+      changingMode.current = false;
     }
   };
 
+  useEffect(() => {
+    // INITIAL_SESSION also covers a reload. Don't fetch the profile again on token refresh.
+    const {data: {subscription}} = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    setProfileId(null);
+    setProfileError(false);
+    setIsDriverMode(false);
+    setUserGender(null);
+    setSelectedPickup("");
+    setSelectedDropoff("");
+    setActiveRideMapState({ driverLocation:null, pickupCoords:null, dropoffCoords:null,
+      showDriverToPickup:false, showPickupToDropoff:false });
+    if (!userId) return;
+    const request = new AbortController();
+    supabase.from("profiles").select("id, gender, is_driver_mode").eq("user_id", userId)
+      .abortSignal(request.signal).maybeSingle().then(({data, error}) => {
+        if (request.signal.aborted) return;
+        if (error || !data) {
+          setProfileError(true);
+          return;
+        }
+        setIsDriverMode(data.is_driver_mode === true);
+        setProfileId(data.id);
+        setUserGender(data.gender);
+      });
+    return () => request.abort();
+  }, [userId]);
+
+  const finishSplash = useCallback(() => {
+    sessionStorage.setItem("splashShown", "true");
+    setShowSplash(false);
+  }, []);
+
   // Update presence heartbeat every 60 seconds
-  usePresenceHeartbeat(profileId, isDriverMode);
+  usePresenceHeartbeat(profileId);
 
   // Always listen for bid-expiry delete events for the current user's profile
   useBidExpiryNotifications(profileId);
@@ -212,10 +161,7 @@ const Index = () => {
   useBidAcceptedNotifications(profileId);
 
   if (showSplash) {
-    return <SplashScreen onComplete={() => {
-      sessionStorage.setItem('splashShown', 'true');
-      setShowSplash(false);
-    }} />;
+    return <SplashScreen onComplete={finishSplash} />;
   }
 
   if (loading) {
@@ -230,12 +176,23 @@ const Index = () => {
     return <AuthForm onSuccess={() => {}} />;
   }
 
+  if (!profileId) {
+    return <main className="min-h-screen grid place-content-center gap-4 p-6 text-center">
+      {profileError ? <>
+        <p role="alert">Unable to load your profile. Check your connection and try again.</p>
+        <button type="button" className="font-semibold text-primary" onClick={() => window.location.reload()}>Retry</button>
+        <button type="button" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </> : <p role="status">Loading your profile…</p>}
+    </main>;
+  }
+
   // Determine if we're in active ride tracking mode
   const isActiveRideMode = activeRideMapState.showDriverToPickup || activeRideMapState.showPickupToDropoff;
 
   return (
     <div className="h-full relative flex flex-col overflow-hidden">
       {/* Live Map - Shows only locations relevant to current tab */}
+      <Suspense fallback={null}>
       <LiveMap 
         locations={isDriverMode || isActiveRideMode ? [] : locations}
         focusedField={isDriverMode || isActiveRideMode ? null : focusedField}
@@ -250,6 +207,8 @@ const Index = () => {
         showPickupToDropoff={activeRideMapState.showPickupToDropoff}
       />
 
+      </Suspense>
+
       {/* Header */}
       <AppHeader 
         isDriverMode={isDriverMode} 
@@ -260,6 +219,7 @@ const Index = () => {
 
       {/* Bottom Sheet */}
       <BottomSheet isDriverMode={isDriverMode}>
+        <Suspense fallback={<p role="status" className="p-4">Loading rides…</p>}>
         {isDriverMode ? (
           <DriverFeed 
             profileId={profileId} 
@@ -278,6 +238,7 @@ const Index = () => {
             onActiveRideMapStateChange={handleActiveRideMapStateChange}
           />
         )}
+        </Suspense>
       </BottomSheet>
     </div>
   );
