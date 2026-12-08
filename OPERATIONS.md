@@ -1,10 +1,10 @@
 # MUET Ride deployment and verification
 
-The Vite frontend runs on Vercel. Supabase owns Auth, PostgreSQL, Realtime and the email functions. Use Node 24, run `npm ci`, then `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. For local frontend work, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in a gitignored environment file and run `npm run dev`.
+The Vite frontend runs on Vercel. Supabase owns Auth, PostgreSQL, Realtime and the email functions. Use Node 24, run `npm ci`, then `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Check `npm audit` when updating the lockfile. The scoped npm overrides select patched versions of glob and minimatch for build tooling. Exercise the service worker build and ESLint before changing those overrides. For local frontend work, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in a gitignored environment file and run `npm run dev`.
 
 ## Release order
 
-1. Apply the OTP migration, then the ride migration. Check for multiple accepted rides assigned to a single driver before applying the unique index. Match applied versions to the target project's migration history. This repository also contains older migrations created outside the CLI. Do not replay historical migrations against a populated project.
+1. Apply the OTP, ride transition and record protection migrations in timestamp order. Check for multiple accepted rides assigned to a single driver before applying the unique index. Match applied versions to the target project's migration history. This repository also contains older migrations created outside the CLI. Do not replay historical migrations against a populated project.
 2. Deploy both `verify-otp` and `send-otp-email` with their shared modules. They use server-only Supabase credentials and the existing `GMAIL_USER` and `GMAIL_PASS` secrets. Gmail expects an app password. An optional `OTP_HMAC_SECRET` overrides the server-side signing key. Rotate it on both functions together. Rotation invalidates outstanding codes.
 3. Publish the Vite build. Installed versions update through the service worker. If troubleshooting, open the site in a fresh browser session to isolate cached builds.
 

@@ -220,3 +220,30 @@ test("lounge view shows only sender names and departments and rejects anonymous 
     /permission denied/,
   );
 });
+
+test("clients cannot bypass OTP or cancellation by directly deleting records", async () => {
+  await assert.rejects(db.exec("delete from rides"), /permission denied/);
+  await assert.rejects(db.exec("delete from profiles"), /permission denied/);
+  assert.equal(
+    await exec(
+      "has_function_privilege('anon','public.handle_new_user()','EXECUTE')",
+    ),
+    false,
+  );
+  assert.equal(
+    await exec(
+      "has_function_privilege('authenticated','public.handle_new_user()','EXECUTE')",
+    ),
+    false,
+  );
+  assert.equal(await exec("(select count(*)::int from rides)"), 1);
+  assert.equal(await exec("cancel_open_ride($1)", [ride]), true);
+  await db.exec("update profiles set full_name='New Name'");
+  await db.exec("reset role");
+  assert.equal(
+    await exec(
+      "(select count(*)::int from profiles where full_name='New Name')",
+    ),
+    1,
+  );
+});
