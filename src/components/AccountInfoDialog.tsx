@@ -29,7 +29,7 @@ const AccountInfoDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[400px] max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5 text-primary" />
@@ -51,7 +51,7 @@ const AccountInfoDialog = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Full Name</p>
-                <p className="font-medium truncate">{profile?.full_name || "Not set"}</p>
+                <p className="font-medium [overflow-wrap:anywhere]">{profile?.full_name || "Not set"}</p>
               </div>
             </div>
 
@@ -61,7 +61,7 @@ const AccountInfoDialog = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Phone Number</p>
-                <p className="font-medium truncate">{profile?.phone || "Not set"}</p>
+                <p className="font-medium [overflow-wrap:anywhere]">{profile?.phone || "Not set"}</p>
               </div>
             </div>
 
@@ -71,7 +71,7 @@ const AccountInfoDialog = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Email</p>
-                <p className="font-medium truncate">{email || "Not set"}</p>
+                <p className="font-medium [overflow-wrap:anywhere]">{email || "Not set"}</p>
               </div>
             </div>
 
@@ -88,7 +88,8 @@ const AccountInfoDialog = ({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="p-2 rounded-full hover:bg-muted transition-colors"
+                aria-label={showPassword ? "Hide password information" : "Show password information"}
+                className="panel-close"
               >
                 {showPassword ? (
                   <EyeOff className="h-5 w-5 text-muted-foreground" />
@@ -104,7 +105,7 @@ const AccountInfoDialog = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Department</p>
-                <p className="font-medium truncate">{profile?.department || "Not set"}</p>
+                <p className="font-medium [overflow-wrap:anywhere]">{profile?.department || "Not set"}</p>
               </div>
             </div>
 

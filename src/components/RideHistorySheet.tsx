@@ -75,15 +75,15 @@ const RideHistorySheet = ({ open, onOpenChange, profileId }: RideHistorySheetPro
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-[400px] p-0">
-        <SheetHeader className="p-6 bg-primary text-primary-foreground">
+      <SheetContent side="right" className="page-sheet flex w-full flex-col gap-0 p-0 sm:max-w-[400px]">
+        <SheetHeader className="page-sheet-heading bg-primary text-primary-foreground">
           <SheetTitle className="text-primary-foreground flex items-center gap-2">
             <History className="h-5 w-5" />
             Ride History
           </SheetTitle>
         </SheetHeader>
 
-        <div className="p-4 overflow-y-auto max-h-[calc(100vh-100px)]">
+        <div className="page-sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <div className="animate-pulse text-muted-foreground">Loading...</div>

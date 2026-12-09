@@ -370,15 +370,15 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
-          <SheetHeader>
+        <SheetContent side="right" className="page-sheet flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="page-sheet-heading border-b border-border">
             <SheetTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
               Settings
             </SheetTitle>
           </SheetHeader>
 
-          <div className="mt-6 space-y-6">
+          <div className="page-sheet-body min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain">
             {/* Full Name */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -407,11 +407,12 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                  <span>{profile.full_name}</span>
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{profile.full_name}</span>
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label="Edit full name"
                     onClick={() => setEditingField("full_name")}
                     disabled={!canEdit(profile.full_name_updated_at)}
                   >
@@ -453,11 +454,12 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                  <span>{profile.phone}</span>
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{profile.phone}</span>
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label="Edit phone number"
                     onClick={() => setEditingField("phone")}
                     disabled={!canEdit(profile.phone_updated_at)}
                   >
@@ -502,11 +504,12 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg">
                   <span>{profile.department || "Not set"}</span>
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label="Edit department"
                     onClick={() => setEditingField("department")}
                     disabled={!canEdit(profile.department_updated_at)}
                   >
@@ -548,11 +551,12 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg">
                   <span>{profile.gender || "Not set"}</span>
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label="Edit gender"
                     onClick={() => setEditingField("gender")}
                     disabled={!canEdit(profile.gender_updated_at)}
                   >
@@ -568,11 +572,12 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                 <Lock className="h-4 w-4" />
                 Password
               </Label>
-              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+              <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg">
                 <span>••••••••</span>
                 <Button
                   size="sm"
                   variant="ghost"
+                  aria-label="Change password"
                   onClick={() => setPasswordDialogOpen(true)}
                 >
                   Change
@@ -625,6 +630,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                 <Label>Old Password</Label>
                 <div className="relative">
                   <Input
+                    className="pr-12"
                     type={showOldPassword ? "text" : "password"}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
@@ -633,7 +639,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   <button
                     type="button"
                     onClick={() => setShowOldPassword(!showOldPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    aria-label={showOldPassword ? "Hide old password" : "Show old password"}
+                    className="password-toggle"
                   >
                     {showOldPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -644,6 +651,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                 <Label>New Password</Label>
                 <div className="relative">
                   <Input
+                    className="pr-12"
                     type={showNewPassword ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -652,7 +660,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                    className="password-toggle"
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -730,6 +739,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                     <Label>New Password</Label>
                     <div className="relative">
                       <Input
+                        className="pr-12"
                         type={showForgotNewPassword ? "text" : "password"}
                         value={forgotNewPassword}
                         onChange={(e) => setForgotNewPassword(e.target.value)}
@@ -738,7 +748,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                       <button
                         type="button"
                         onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        aria-label={showForgotNewPassword ? "Hide new password" : "Show new password"}
+                        className="password-toggle"
                       >
                         {showForgotNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -749,6 +760,7 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                     <Label>Confirm New Password</Label>
                     <div className="relative">
                       <Input
+                        className="pr-12"
                         type={showForgotConfirmPassword ? "text" : "password"}
                         value={forgotConfirmPassword}
                         onChange={(e) => setForgotConfirmPassword(e.target.value)}
@@ -757,7 +769,8 @@ const SettingsSheet = ({ open, onOpenChange, profileId, userEmail }: SettingsShe
                       <button
                         type="button"
                         onClick={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        aria-label={showForgotConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
+                        className="password-toggle"
                       >
                         {showForgotConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
