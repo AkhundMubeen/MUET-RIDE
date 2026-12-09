@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Send, X, Reply } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { format, isToday, isYesterday, differenceInDays } from "date-fns";
-import { useUnseenMessages } from "@/hooks/useUnseenMessages";
+import { useChatScroll } from "@/hooks/useChatScroll";
+import { markLoungeSeen } from "@/hooks/useUnseenMessages";
 import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
 import { LongPressEmojiPicker, MessageReactions } from "@/components/EmojiReactionPicker";
 import { formatNameWithDept } from "@/lib/utils";
@@ -80,22 +81,14 @@ const SwipeableMessage = ({
       
       <LongPressEmojiPicker onSelect={handleToggleReaction} isMyMessage={isMyMessage}>
         <motion.div style={{
-        x
+        x, touchAction: "pan-y"
       }} drag="x" dragConstraints={{
         left: 0,
         right: 0
       }} dragElastic={{
         left: 0,
         right: 0.5
-      }} onDragEnd={handleDragEnd} initial={{
-        opacity: 0,
-        x: isMyMessage ? 20 : -20
-      }} animate={{
-        opacity: 1,
-        x: 0
-      }} transition={{
-        delay: msgIndex * 0.05
-      }} className={`
+      }} onDragEnd={handleDragEnd} initial={false} className={`
             relative px-3 py-2 w-fit cursor-grab active:cursor-grabbing select-none
             ${msgIndex > 0 ? "mt-0.5" : ""}
             ${isMyMessage ? `bg-primary text-primary-foreground shadow-md
@@ -142,31 +135,22 @@ const CommunityChat = () => {
   const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [onlineCount, setOnlineCount] = useState(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastMessage = messages[messages.length - 1];
+  const scroll = useChatScroll(lastMessage?.id, !!lastMessage && lastMessage.user_id === currentProfileId, !loading);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     toast
   } = useToast();
-  const {
-    markAsSeen
-  } = useUnseenMessages();
   const handleReply = useCallback((message: Message) => {
     setReplyingTo(message);
     inputRef.current?.focus();
   }, []);
 
-  // Mark messages as seen when entering chat
-  useEffect(() => {
-    markAsSeen();
-  }, [markAsSeen]);
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth"
-    });
-  };
+  useEffect(() => { markLoungeSeen(); }, [lastMessage?.id]);
 
   // Fetch message reactions
   const fetchReactions = useCallback(async () => {
@@ -178,33 +162,17 @@ const CommunityChat = () => {
     }
   }, []);
 
-  // Get reactions for a specific message
-  const getMessageReactions = useCallback((messageId: string): ReactionBadge[] => {
-    const msgReactions = messageReactions.filter(r => r.message_id === messageId);
-    const emojiCounts: Record<string, {
-      count: number;
-      hasReacted: boolean;
-    }> = {};
-    msgReactions.forEach(r => {
-      if (!emojiCounts[r.emoji]) {
-        emojiCounts[r.emoji] = {
-          count: 0,
-          hasReacted: false
-        };
-      }
-      emojiCounts[r.emoji].count++;
-      if (r.user_id === currentProfileId) {
-        emojiCounts[r.emoji].hasReacted = true;
-      }
-    });
-    return Object.entries(emojiCounts).map(([emoji, {
-      count,
-      hasReacted
-    }]) => ({
-      emoji,
-      count,
-      hasReacted
-    }));
+  const reactionBadges = useMemo(() => {
+    const grouped = new Map<string, Map<string, ReactionBadge>>();
+    for (const r of messageReactions) {
+      const byEmoji = grouped.get(r.message_id) ?? new Map<string, ReactionBadge>();
+      grouped.set(r.message_id, byEmoji);
+      const badge = byEmoji.get(r.emoji) ?? { emoji:r.emoji, count:0, hasReacted:false };
+      badge.count++;
+      if (r.user_id === currentProfileId) badge.hasReacted = true;
+      byEmoji.set(r.emoji, badge);
+    }
+    return new Map(Array.from(grouped, ([id, byEmoji]) => [id, Array.from(byEmoji.values())]));
   }, [messageReactions, currentProfileId]);
 
   // Toggle reaction on a message
@@ -291,9 +259,7 @@ const CommunityChat = () => {
       fetchReactions();
     }
   }, [currentProfileId, fetchReactions]);
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+
   const fetchCurrentProfile = async () => {
     const {
       data: {
@@ -395,7 +361,7 @@ const CommunityChat = () => {
     const { data: msgData, error: msgError } = await supabase
       .from("global_messages")
       .select("*")
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(100);
 
     if (msgError) {
@@ -422,7 +388,7 @@ const CommunityChat = () => {
       (profiles || []).map((p) => [p.id, { full_name: p.full_name, department: p.department }])
     );
 
-    const messagesWithProfiles = (msgData || []).map((m) => ({
+    const messagesWithProfiles = (msgData || []).slice().reverse().map((m) => ({
       ...m,
       profiles: profileMap.get(m.user_id) || { full_name: "Unknown", department: null },
     }));
@@ -518,10 +484,10 @@ const CommunityChat = () => {
         </div>
       </div>;
   }
-  return <div className="h-screen flex flex-col bg-gradient-to-b from-muted/30 to-muted/50 overflow-hidden">
+  return <div className="h-full flex flex-col bg-gradient-to-b from-muted/30 to-muted/50 overflow-hidden">
       {/* Header */}
       <header className="bg-primary text-primary-foreground px-4 py-3 flex items-center gap-3 shadow-lg sticky top-0 z-10">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="text-primary-foreground hover:bg-primary-foreground/10 rounded-full">
+        <Button variant="ghost" size="icon" aria-label="Back to rides" onClick={() => location.state?.fromRide ? navigate(-1) : navigate("/", {replace:true})} className="text-primary-foreground hover:bg-primary-foreground/10 rounded-full">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex items-center gap-3 flex-1">
@@ -539,7 +505,7 @@ const CommunityChat = () => {
       </header>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto px-3 py-4">
+      <div {...scroll} aria-label="Lounge messages" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-4">
         {messages.length === 0 ? <motion.div initial={{
         opacity: 0,
         y: 20
@@ -553,19 +519,7 @@ const CommunityChat = () => {
             <p className="font-medium">No messages yet</p>
             <p className="text-sm mt-1">Be the first to start the conversation!</p>
           </motion.div> : <div className="space-y-4">
-            <AnimatePresence mode="popLayout">
-              {messageGroups.map((group, groupIndex) => <motion.div key={`${group.userId}-${group.messages[0].id}`} initial={{
-            opacity: 0,
-            y: 20,
-            scale: 0.95
-          }} animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1
-          }} transition={{
-            duration: 0.2,
-            ease: "easeOut"
-          }} className={`flex gap-2 ${group.isMyMessage ? "justify-end" : "justify-start"}`}>
+              {messageGroups.map((group) => <div key={`${group.userId}-${group.messages[0].id}`} className={`flex gap-2 ${group.isMyMessage ? "justify-end" : "justify-start"}`}>
                   {/* Avatar for received messages */}
                   {!group.isMyMessage && <div className="flex-shrink-0 self-start mt-5">
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center shadow-sm">
@@ -582,13 +536,12 @@ const CommunityChat = () => {
                         {group.userName}
                       </span>}
                     
-                    {group.messages.map((message, msgIndex) => <SwipeableMessage key={message.id} message={message} isMyMessage={group.isMyMessage} isFirst={msgIndex === 0} isLast={msgIndex === group.messages.length - 1} msgIndex={msgIndex} onReply={handleReply} formatChatTime={formatChatTime} reactions={getMessageReactions(message.id)} onReact={handleReaction} />)}
+                    {group.messages.map((message, msgIndex) => <SwipeableMessage key={message.id} message={message} isMyMessage={group.isMyMessage} isFirst={msgIndex === 0} isLast={msgIndex === group.messages.length - 1} msgIndex={msgIndex} onReply={handleReply} formatChatTime={formatChatTime} reactions={reactionBadges.get(message.id) ?? []} onReact={handleReaction} />)}
                   </div>
 
                   {/* Spacer for sent messages (to balance avatar space) */}
                   {group.isMyMessage && <div className="w-8 flex-shrink-0" />}
-                </motion.div>)}
-            </AnimatePresence>
+                </div>)}
           </div>}
 
         {/* Typing Indicator */}
@@ -632,7 +585,7 @@ const CommunityChat = () => {
             </motion.div>}
         </AnimatePresence>
 
-        <div ref={messagesEndRef} className="h-4" />
+        <div className="h-4" aria-hidden="true" />
       </div>
 
       {/* Floating Input Area */}

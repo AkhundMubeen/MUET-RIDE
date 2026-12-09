@@ -15,3 +15,9 @@ A code is valid for ten minutes for one normalized student address and one actio
 The offline Node suite runs the SQL migrations with a local Auth stub and simulated mail and account operations. It skips the two historical hosted scheduler migrations. It never uses a real project or sends email. The production functions log the failure stage without recipient addresses, codes, passwords or SMTP responses.
 
 For a delivery check, use a dedicated MUET student mailbox you control. Request signup, check the Outlook inbox and spam folder, enter the six digits in the app, and sign in. Check password reset and the resend cooldown on that same test account. Never post the code or password in logs or tickets. Use two separate test accounts for passenger and driver checks. Confirm that an accepted fare matches the winning bid, a second driver cannot take that ride and the driver can complete it. Keep destructive deletion tests in a disposable environment.
+
+## Mobile map and scrolling
+
+Run `npx playwright install chromium` and `npm run test:mobile` to check the production build with a simulated session and map services. To use an installed Chromium executable, set `CHROMIUM_PATH`. The test covers native scrolling, the panel handle, street tile failures and recovery, route selection, and returning from chat.
+
+The interactive map requests visible street tiles from OpenStreetMap. A georeferenced campus overview ships with the app. Its source and regeneration instructions are in [the map data notes](public/maps/README.md).

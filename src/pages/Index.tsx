@@ -10,13 +10,16 @@ import AuthForm from "@/components/AuthForm";
 import { usePresenceHeartbeat } from "@/hooks/usePresenceHeartbeat";
 import { useBidExpiryNotifications } from "@/hooks/useBidExpiryNotifications";
 import { useBidAcceptedNotifications } from "@/hooks/useBidAcceptedNotifications";
-import { useLocations } from "@/hooks/useLocations";
+import { CampusMapPreview, MapBoundary } from "@/components/CampusMapPreview";
+import { useLocations, type DisplayLocation } from "@/hooks/useLocations";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
 
 const PassengerRideView = lazy(() => import("@/components/PassengerRideView"));
 const DriverFeed = lazy(() => import("@/components/DriverFeed"));
 const LiveMap = lazy(() => import("@/components/LiveMap"));
+
+const NO_LOCATIONS: DisplayLocation[] = [];
 
 interface ActiveRideMapState {
   driverLocation: { latitude: number; longitude: number } | null;
@@ -192,22 +195,24 @@ const Index = () => {
   return (
     <div className="h-full relative flex flex-col overflow-hidden">
       {/* Live Map - Shows only locations relevant to current tab */}
-      <Suspense fallback={null}>
-      <LiveMap 
-        locations={isDriverMode || isActiveRideMode ? [] : locations}
-        focusedField={isDriverMode || isActiveRideMode ? null : focusedField}
-        onLocationSelect={handleLocationSelect}
-        selectedPickup={isDriverMode || isActiveRideMode ? null : selectedPickup}
-        selectedDropoff={isDriverMode || isActiveRideMode ? null : selectedDropoff}
-        // Active ride tracking props
-        driverLocation={activeRideMapState.driverLocation}
-        pickupCoords={activeRideMapState.pickupCoords}
-        dropoffCoords={activeRideMapState.dropoffCoords}
-        showDriverToPickup={activeRideMapState.showDriverToPickup}
-        showPickupToDropoff={activeRideMapState.showPickupToDropoff}
-      />
-
-      </Suspense>
+      <section className="ride-map-frame" aria-label="Ride map">
+        <MapBoundary>
+          <Suspense fallback={<CampusMapPreview />}>
+            <LiveMap
+              locations={isDriverMode || isActiveRideMode ? NO_LOCATIONS : locations}
+              focusedField={isDriverMode || isActiveRideMode ? null : focusedField}
+              onLocationSelect={handleLocationSelect}
+              selectedPickup={isDriverMode || isActiveRideMode ? null : selectedPickup}
+              selectedDropoff={isDriverMode || isActiveRideMode ? null : selectedDropoff}
+              driverLocation={activeRideMapState.driverLocation}
+              pickupCoords={activeRideMapState.pickupCoords}
+              dropoffCoords={activeRideMapState.dropoffCoords}
+              showDriverToPickup={activeRideMapState.showDriverToPickup}
+              showPickupToDropoff={activeRideMapState.showPickupToDropoff}
+            />
+          </Suspense>
+        </MapBoundary>
+      </section>
 
       {/* Header */}
       <AppHeader 
