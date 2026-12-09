@@ -475,10 +475,10 @@ const RideChatSheet = ({
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="h-[75vh] rounded-t-3xl flex flex-col">
-        <SheetHeader className="pb-3 border-b border-border shrink-0">
+      <SheetContent side="bottom" className="ride-chat-sheet rounded-t-3xl flex flex-col">
+        <SheetHeader className="pr-10 pb-3 text-left border-b border-border shrink-0">
           <SheetTitle className="text-foreground flex items-center gap-2">
-            <span>Chat with {otherPersonName}</span>
+            <span className="min-w-0 truncate">Chat with {otherPersonName}</span>
             {typingUsers.length > 0 && (
               <span className="text-xs font-normal text-muted-foreground animate-pulse">
                 typing...
@@ -581,7 +581,8 @@ const RideChatSheet = ({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 rounded-full hover:bg-destructive/10"
+                    aria-label="Cancel reply"
+                    className="rounded-full hover:bg-destructive/10"
                     onClick={() => setReplyingTo(null)}
                   >
                     <X className="h-3.5 w-3.5 text-muted-foreground" />
@@ -593,9 +594,10 @@ const RideChatSheet = ({
 
           {/* Input area */}
           <div className="pt-3 border-t border-border flex items-end gap-2 shrink-0">
-            <div className="flex-1 bg-muted/50 rounded-xl border border-border/50">
+            <div className="min-w-0 flex-1 bg-muted/50 rounded-xl border border-border/50">
               <textarea
                 ref={inputRef}
+                aria-label="Message"
                 placeholder={replyingTo ? "Type your reply..." : "Type a message..."}
                 value={newMessage}
                 onChange={(e) => {
@@ -604,16 +606,17 @@ const RideChatSheet = ({
                 }}
                 onKeyDown={handleKeyDown}
                 rows={1}
-                className="w-full resize-none bg-transparent px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none max-h-24 overflow-y-auto"
-                style={{ minHeight: "42px" }}
+                className="block w-full resize-none bg-transparent px-3 py-2.5 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none max-h-24 overflow-y-auto"
+                style={{ minHeight: "44px" }}
                 disabled={sending}
               />
             </div>
             <Button
+              aria-label="Send message"
               onClick={handleSend}
               disabled={!newMessage.trim() || sending}
               size="icon"
-              className={`rounded-xl shrink-0 h-[42px] w-[42px] transition-all ${
+              className={`rounded-xl shrink-0 transition-colors ${
                 newMessage.trim()
                   ? "bg-primary hover:bg-primary/90 shadow-md"
                   : "bg-muted text-muted-foreground cursor-not-allowed"

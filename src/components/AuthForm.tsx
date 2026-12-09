@@ -325,7 +325,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
   // OTP Verification Screen
   if (showOtpInput) {
     return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center bg-card overflow-y-auto z-50">
+      <div className="auth-screen">
         <div className="w-full max-w-sm space-y-6 py-8 px-6">
           <div className="text-center">
             <img
@@ -339,7 +339,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
             <p className="text-sm text-muted-foreground mt-2">
               {isForgotPassword ? "If registered, check for a six-digit code at" : "Enter the six-digit code sent to"}
             </p>
-            <p className="text-sm font-medium text-primary mt-1">{pendingEmail}</p>
+            <p className="text-sm font-medium text-primary mt-1 [overflow-wrap:anywhere]">{pendingEmail}</p>
             
             {/* Countdown Timer */}
             {timeRemaining > 0 ? (
@@ -392,7 +392,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="password-toggle"
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -414,7 +415,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
+                    className="password-toggle"
                   >
                     {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -466,7 +468,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
   // Forgot Password Screen (Step 1: Enter Email)
   if (isForgotPassword) {
     return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center bg-card overflow-y-auto z-50">
+      <div className="auth-screen">
         <div className="w-full max-w-sm space-y-6 py-8 px-6">
           <div className="text-center">
             <img
@@ -519,7 +521,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
   }
 
   return (
-    <div className={`fixed inset-0 flex flex-col items-center bg-card overflow-y-auto z-50 ${!isSignUp ? 'justify-center' : ''}`}>
+    <div className="auth-screen">
       <div className="w-full max-w-sm space-y-6 py-8 px-6">
         <div className="text-center">
           <img
@@ -617,7 +619,7 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
                     const input = e.target.value.trim().toLowerCase();
                     setEmail(input.replace(/@students\.muet\.edu\.pk$/, ""));
                   }}
-                className="h-full border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
+                className="h-full min-w-0 border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
                 required
                 />
                 
@@ -655,7 +657,8 @@ const AuthForm = ({ onSuccess }: AuthFormProps) => {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="password-toggle"
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>

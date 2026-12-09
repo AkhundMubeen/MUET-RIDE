@@ -99,12 +99,12 @@ const RideCard = ({
       }`}
     >
       {/* Header */}
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-lg">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="h-10 w-10 shrink-0 rounded-full bg-muted flex items-center justify-center text-lg">
             {vehicleIcon}
           </div>
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <p className="font-semibold text-foreground">
               {ride.type === "campus" ? "Campus Ride" : "City Commute"}
             </p>
@@ -154,8 +154,8 @@ const RideCard = ({
               {ride.final_price || ride.offered_price} PKR
             </p>
           </div>
-          <div className="bg-primary/10 rounded-xl p-3 flex items-center justify-between">
-            <div>
+          <div className="bg-primary/10 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <p className="text-sm font-medium text-primary">Ride Active</p>
               <p className="text-xs text-muted-foreground">
                 {isDriverView 
@@ -166,8 +166,10 @@ const RideCard = ({
             <div className="flex items-center gap-2">
               {onOpenChat && (
                 <button
+                  type="button"
+                  aria-label="Open ride chat"
                   onClick={() => onOpenChat(ride.id, isDriverView ? formatNameWithDept(ride.passenger?.full_name || "Passenger", ride.passenger?.department) : formatNameWithDept(ride.driver?.full_name || "Driver", ride.driver?.department))}
-                  className="relative flex items-center gap-2 bg-muted text-foreground px-3 py-2 rounded-xl font-semibold text-sm hover:bg-muted/80 transition-colors"
+                  className="relative grid h-11 w-11 place-items-center bg-muted text-foreground rounded-xl hover:bg-muted/80 transition-colors"
                 >
                   <MessageCircle className="h-4 w-4" />
                   {unseenCount > 0 && (
@@ -179,7 +181,7 @@ const RideCard = ({
               )}
               <a
                 href={`tel:${isDriverView ? ride.passenger?.phone : ride.driver?.phone}`}
-                className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-xl font-semibold text-sm"
+                className="flex min-h-11 items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-xl font-semibold text-sm"
               >
                 <Phone className="h-4 w-4" />
                 Call

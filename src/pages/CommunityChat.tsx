@@ -486,7 +486,7 @@ const CommunityChat = () => {
   }
   return <div className="h-full flex flex-col bg-gradient-to-b from-muted/30 to-muted/50 overflow-hidden">
       {/* Header */}
-      <header className="bg-primary text-primary-foreground px-4 py-3 flex items-center gap-3 shadow-lg sticky top-0 z-10">
+      <header className="lounge-header bg-primary text-primary-foreground px-4 py-2 flex items-center gap-3 shadow-lg sticky top-0 z-10">
         <Button variant="ghost" size="icon" aria-label="Back to rides" onClick={() => location.state?.fromRide ? navigate(-1) : navigate("/", {replace:true})} className="text-primary-foreground hover:bg-primary-foreground/10 rounded-full">
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -589,7 +589,7 @@ const CommunityChat = () => {
       </div>
 
       {/* Floating Input Area */}
-      <div className="sticky bottom-0 p-3 pb-4">
+      <div className="lounge-composer shrink-0 px-3 pt-2">
         {/* Reply Preview */}
         <AnimatePresence>
           {replyingTo && <motion.div initial={{
@@ -615,7 +615,7 @@ const CommunityChat = () => {
                     {replyingTo.content}
                   </p>
                 </div>
-                <Button type="button" variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-destructive/10" onClick={() => setReplyingTo(null)}>
+                <Button type="button" aria-label="Cancel reply" variant="ghost" size="icon" className="rounded-full hover:bg-destructive/10" onClick={() => setReplyingTo(null)}>
                   <X className="h-3.5 w-3.5 text-muted-foreground" />
                 </Button>
               </div>
@@ -623,13 +623,13 @@ const CommunityChat = () => {
         </AnimatePresence>
 
         <form onSubmit={handleSendMessage} className="flex items-end gap-2 bg-card/95 backdrop-blur-lg rounded-2xl shadow-lg border border-border/50 p-2">
-          <textarea ref={inputRef} value={newMessage} onChange={e => {
+          <textarea aria-label="Message" ref={inputRef} value={newMessage} onChange={e => {
           setNewMessage(e.target.value);
           handleTyping();
-        }} onKeyDown={handleKeyDown} placeholder={replyingTo ? "Type your reply..." : "Type a message..."} rows={1} className="flex-1 resize-none bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none max-h-32 overflow-y-auto" style={{
-          minHeight: "40px"
+        }} onKeyDown={handleKeyDown} placeholder={replyingTo ? "Type your reply..." : "Type a message..."} rows={1} className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none max-h-32 overflow-y-auto" style={{
+          minHeight: "44px"
         }} disabled={sending} />
-          <Button type="submit" size="icon" className={`rounded-full h-10 w-10 flex-shrink-0 transition-all duration-200 ${newMessage.trim() ? "bg-primary hover:bg-primary/90 shadow-md" : "bg-muted text-muted-foreground cursor-not-allowed"}`} disabled={sending || !newMessage.trim()}>
+          <Button type="submit" aria-label="Send message" size="icon" className={`rounded-full flex-shrink-0 transition-colors duration-200 ${newMessage.trim() ? "bg-primary hover:bg-primary/90 shadow-md" : "bg-muted text-muted-foreground cursor-not-allowed"}`} disabled={sending || !newMessage.trim()}>
             <Send className={`h-5 w-5 ${newMessage.trim() ? "" : "opacity-50"}`} />
           </Button>
         </form>

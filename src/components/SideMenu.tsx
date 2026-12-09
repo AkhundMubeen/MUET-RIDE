@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { Menu, User, History, LogOut, Car, Users, Download, Settings } from "lucide-react";
+import { Menu, User, History, LogOut, Car, Users, Download, Settings, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
-  SheetHeader,
+  SheetClose,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
@@ -111,35 +111,39 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="Open menu"
             className="text-foreground hover:bg-muted/50"
           >
             <Menu className="h-6 w-6" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-[320px] p-0">
-          <SheetHeader className="p-4 bg-primary text-primary-foreground">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-12 w-12 shrink-0 rounded-full bg-primary-foreground/20 flex items-center justify-center">
-                <User className="h-7 w-7" />
-              </div>
-              <div className="text-left min-w-0">
-                <SheetTitle className="text-primary-foreground font-semibold truncate text-sm">
-                  {profile?.full_name || "User"}
-                </SheetTitle>
-                <p className="text-[11px] text-primary-foreground/80 truncate">
-                  {userEmail || ""}
-                </p>
-              </div>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="flex w-[min(21rem,calc(100%_-_2.75rem))] flex-col gap-0 overflow-hidden border-0 bg-card p-0"
+        >
+          <header className="menu-grid menu-profile bg-primary text-primary-foreground">
+            <div className="grid h-11 w-11 place-items-center rounded-full bg-primary-foreground/10">
+              <User aria-hidden="true" className="h-6 w-6" />
             </div>
-          </SheetHeader>
+            <div className="min-w-0">
+              <SheetTitle className="sr-only">Main menu</SheetTitle>
+              <p className="truncate text-base font-semibold leading-tight">{profile?.full_name || "User"}</p>
+              <p className="mt-1 text-xs leading-snug [overflow-wrap:anywhere]">{userEmail}</p>
+            </div>
+            <SheetClose aria-label="Close menu" className="panel-close">
+              <X aria-hidden="true" className="h-5 w-5" />
+            </SheetClose>
+          </header>
 
-          <div className="py-4">
+          <nav aria-label="Main menu" className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2">
             <button
               onClick={() => {
                 setOpen(false);
                 setAccountDialogOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+              className="menu-grid menu-row hover:bg-accent"
             >
               <User className="h-5 w-5 text-primary" />
               <span className="font-medium">Account Info</span>
@@ -150,7 +154,7 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
                 setOpen(false);
                 setHistorySheetOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+              className="menu-grid menu-row hover:bg-accent"
             >
               <History className="h-5 w-5 text-primary" />
               <span className="font-medium">Ride History</span>
@@ -161,7 +165,7 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
                 setOpen(false);
                 setActiveDriversOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+              className="menu-grid menu-row hover:bg-accent"
             >
               <Car className="h-5 w-5 text-primary" />
               <span className="font-medium">Active Drivers</span>
@@ -172,7 +176,7 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
                 setOpen(false);
                 setActivePassengersOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+              className="menu-grid menu-row hover:bg-accent"
             >
               <Users className="h-5 w-5 text-primary" />
               <span className="font-medium">Active Passengers</span>
@@ -181,7 +185,7 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
             {(isInstalled || isIOS || isInstallable) && (
               <button
                 onClick={handleInstallClick}
-                className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+                className="menu-grid menu-row hover:bg-accent"
               >
                 <Download className="h-5 w-5 text-primary" />
                 <span className="font-medium">{isInstalled ? "App Installed" : "Install App"}</span>
@@ -193,22 +197,21 @@ const SideMenu = ({ profileId, userEmail }: SideMenuProps) => {
                 setOpen(false);
                 setSettingsOpen(true);
               }}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
+              className="menu-grid menu-row hover:bg-accent"
             >
               <Settings className="h-5 w-5 text-primary" />
               <span className="font-medium">Settings</span>
             </button>
-
-            <div className="border-t border-border my-2" />
-
+          </nav>
+          <footer className="menu-footer shrink-0 border-t border-border">
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-4 px-6 py-4 hover:bg-destructive/10 transition-colors text-destructive"
+              className="menu-grid menu-row text-destructive hover:bg-destructive/10"
             >
               <LogOut className="h-5 w-5" />
               <span className="font-medium">Logout</span>
             </button>
-          </div>
+          </footer>
         </SheetContent>
       </Sheet>
 

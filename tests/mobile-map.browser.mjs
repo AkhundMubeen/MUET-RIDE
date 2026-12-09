@@ -39,14 +39,14 @@ try {
     id: "10000000-0000-4000-8000-000000000000",
     aud: "authenticated",
     role: "authenticated",
-    email: "test@example.invalid",
+    email: "student-with-a-long-address@example.invalid",
     app_metadata: {},
     user_metadata: {},
   };
   const profile = {
     id: "20000000-0000-4000-8000-000000000000",
     user_id: user.id,
-    full_name: "Test rider",
+    full_name: "Test rider with a longer display name",
     gender: "male",
     department: "SE",
     is_driver_mode: false,
@@ -106,7 +106,9 @@ try {
       let data = [];
       if (url.pathname.endsWith("/user")) data = user;
       if (url.pathname.endsWith("/profiles") && req.method() === "GET") {
-        data = [profile];
+        data = req.headers().accept?.includes("application/vnd.pgrst.object")
+          ? profile
+          : [profile];
       }
       if (url.pathname.endsWith("/locations")) {
         data = stops;
@@ -252,6 +254,50 @@ try {
   console.log(
     "Chat scrolls and the return trip keeps the map, route and selected stops.",
   );
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  const openMenu = page.getByRole("button", { name: "Open menu" });
+  const drawer = page.getByRole("dialog", { name: "Main menu" });
+  const closeMenu = drawer.getByRole("button", { name: "Close menu" });
+  for (const [width, height] of [[320, 568], [390, 844], [740, 320], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await openMenu.click();
+    const header = drawer.locator("header");
+    const avatar = await header.locator("div").first().boundingBox();
+    const name = await header.getByText(profile.full_name).boundingBox();
+    const close = await closeMenu.boundingBox();
+    const footer = await drawer.getByRole("button", { name: "Logout" }).boundingBox();
+    assert.ok(Math.abs(avatar.y + avatar.height / 2 - close.y - close.height / 2) <= 1);
+    assert.ok(close.width >= 44 && close.height >= 44);
+    assert.ok(footer.y + footer.height <= height && footer.y + footer.height >= height - 12);
+    assert.ok((await drawer.boundingBox()).width <= width - 44);
+    const rows = drawer.locator("nav button, footer button");
+    assert.equal(await rows.count(), 7);
+    for (const row of await rows.all()) {
+      const icon = await row.locator("svg").boundingBox();
+      const label = await row.locator("span").boundingBox();
+      assert.ok(Math.abs(avatar.x + avatar.width / 2 - icon.x - icon.width / 2) <= 1,
+        JSON.stringify({ width, avatar, icon, row: await row.innerText() }));
+      assert.ok(Math.abs(name.x - label.x) <= 1);
+      assert.ok((await row.boundingBox()).height >= 44);
+    }
+    await drawer.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("button", { name: "Change Password" }).click();
+    const password = page.getByRole("dialog", { name: "Change Password" });
+    const modal = await password.boundingBox();
+    assert.ok(modal.x >= 15 && modal.y >= 15 && modal.y + modal.height <= height - 15);
+    await password.getByRole("button", { name: "Close", exact: true }).click();
+    await settings.getByRole("button", { name: "Close", exact: true }).click();
+    await openMenu.click();
+    await closeMenu.click({ trial: true });
+    await closeMenu.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Open menu");
+  }
+  assert.deepEqual(failures, []);
+  console.log("Drawer alignment, touch targets and nested settings dialogs fit four viewport sizes.");
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));
