@@ -23,6 +23,7 @@ export type Database = {
           ride_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           counter_price: number
           created_at?: string
@@ -40,13 +41,6 @@ export type Database = {
           status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "bids_driver_id_fkey"
-            columns: ["driver_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "bids_driver_id_fkey"
             columns: ["driver_id"]
@@ -73,6 +67,7 @@ export type Database = {
           ride_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           driver_id: string
@@ -92,13 +87,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "driver_locations_driver_id_fkey"
-            columns: ["driver_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "driver_locations_driver_id_fkey"
             columns: ["driver_id"]
@@ -126,6 +114,7 @@ export type Database = {
           request_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           blocked_until?: string | null
@@ -155,6 +144,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -168,13 +158,6 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "global_messages_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "global_messages_user_id_fkey"
             columns: ["user_id"]
@@ -193,6 +176,7 @@ export type Database = {
           name: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -219,6 +203,7 @@ export type Database = {
           message_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji: string
@@ -239,13 +224,6 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "global_messages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "message_reactions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -274,6 +252,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           department?: string | null
@@ -316,6 +295,7 @@ export type Database = {
           ride_id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -342,13 +322,6 @@ export type Database = {
             foreignKeyName: "ride_chat_sender_id_fkey"
             columns: ["sender_id"]
             isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ride_chat_sender_id_fkey"
-            columns: ["sender_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -362,6 +335,7 @@ export type Database = {
           message_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji: string
@@ -382,13 +356,6 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "ride_chat"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ride_chat_reactions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -417,6 +384,7 @@ export type Database = {
           type: string
           vehicle_type: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           departure_time?: string | null
@@ -454,21 +422,7 @@ export type Database = {
             foreignKeyName: "rides_driver_id_fkey"
             columns: ["driver_id"]
             isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rides_driver_id_fkey"
-            columns: ["driver_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rides_passenger_id_fkey"
-            columns: ["passenger_id"]
-            isOneToOne: false
-            referencedRelation: "chat_sender_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -488,31 +442,38 @@ export type Database = {
           full_name: string | null
           id: string | null
         }
-        Insert: {
-          department?: string | null
-          full_name?: string | null
-          id?: string | null
-        }
-        Update: {
-          department?: string | null
-          full_name?: string | null
-          id?: string | null
-        }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
-      switch_ride_mode: { Args: { p_driver: boolean }; Returns: boolean }
-      accept_ride_bid: { Args: { p_ride_id: string; p_bid_id: string }; Returns: Json }
-      revise_ride_offer: { Args: { p_ride_id: string; p_price: number }; Returns: boolean }
-      cancel_open_ride: { Args: { p_ride_id: string }; Returns: boolean }
       accept_ride: {
         Args: { p_driver_id: string; p_final_price: number; p_ride_id: string }
         Returns: Json
       }
+      accept_ride_bid: {
+        Args: { p_bid_id: string; p_ride_id: string }
+        Returns: Json
+      }
+      can_remove_ride_account: { Args: { p_subject: string }; Returns: boolean }
+      cancel_open_ride: { Args: { p_ride_id: string }; Returns: boolean }
       complete_ride: {
         Args: { p_driver_id: string; p_ride_id: string }
         Returns: Json
+      }
+      consume_ride_otp: {
+        Args: { p_action: string; p_digest: string; p_email: string }
+        Returns: Json
+      }
+      finish_ride_otp: {
+        Args: {
+          p_action: string
+          p_digest: string
+          p_email: string
+          p_subject: string
+          p_ticket: string
+        }
+        Returns: boolean
       }
       get_active_users: {
         Args: { p_is_driver: boolean; p_since: string }
@@ -530,7 +491,10 @@ export type Database = {
           id: string
         }[]
       }
-      get_current_profile_id: { Args: never; Returns: string }
+      get_current_profile_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       negotiate_ride: {
         Args: {
           p_counter_price: number
@@ -539,6 +503,12 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_ride_otp: { Args: { p_email: string }; Returns: Json }
+      revise_ride_offer: {
+        Args: { p_price: number; p_ride_id: string }
+        Returns: boolean
+      }
+      switch_ride_mode: { Args: { p_driver: boolean }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
@@ -557,12 +527,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -586,11 +556,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -611,11 +581,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -636,11 +606,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -653,11 +623,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
