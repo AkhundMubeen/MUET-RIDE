@@ -3,16 +3,17 @@ import { supabase } from "@/integrations/supabase/client";
 
 const LAST_SEEN_KEY = "chat_last_seen";
 
+const CHAT_SEEN = "muet:chat-seen";
+export function markLoungeSeen() {
+  localStorage.setItem(LAST_SEEN_KEY, new Date().toISOString());
+  window.dispatchEvent(new Event(CHAT_SEEN));
+}
+
 export const useUnseenMessages = () => {
   const [unseenCount, setUnseenCount] = useState(0);
 
   const getLastSeen = useCallback((): string => {
     return localStorage.getItem(LAST_SEEN_KEY) || new Date(0).toISOString();
-  }, []);
-
-  const markAsSeen = useCallback(() => {
-    localStorage.setItem(LAST_SEEN_KEY, new Date().toISOString());
-    setUnseenCount(0);
   }, []);
 
   const fetchUnseenCount = useCallback(async () => {
@@ -30,6 +31,8 @@ export const useUnseenMessages = () => {
 
   useEffect(() => {
     fetchUnseenCount();
+    const reset = () => setUnseenCount(0);
+    window.addEventListener(CHAT_SEEN, reset);
 
     // Subscribe to new messages
     const channel = supabase
@@ -42,15 +45,16 @@ export const useUnseenMessages = () => {
           table: "global_messages",
         },
         () => {
-          setUnseenCount((prev) => prev + 1);
+          if (window.location.pathname !== "/chat") setUnseenCount((prev) => prev + 1);
         }
       )
       .subscribe();
 
     return () => {
+      window.removeEventListener(CHAT_SEEN, reset);
       supabase.removeChannel(channel);
     };
   }, [fetchUnseenCount]);
 
-  return { unseenCount, markAsSeen };
+  return { unseenCount };
 };

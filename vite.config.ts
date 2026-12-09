@@ -42,9 +42,9 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
-        globPatterns: ["index.html", "assets/*.{js,css,png}", "icons/icon-512.png"],
+        globPatterns: ["index.html", "assets/*.{js,css,png,svg}", "icons/icon-512.png"],
         // Never put authenticated API reads or location data in a shared browser cache.
-        globIgnores: ["assets/LiveMap-*", "assets/CommunityChat-*"],
+        globIgnores: ["assets/CommunityChat-*"],
         cleanupOutdatedCaches: true,
       }
     })

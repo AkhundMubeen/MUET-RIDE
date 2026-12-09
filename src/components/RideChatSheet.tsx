@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { useChatScroll } from "@/hooks/useChatScroll";
 import { Send, Reply, X } from "lucide-react";
 import { format, isToday, isYesterday, differenceInDays } from "date-fns";
 import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
@@ -93,14 +93,12 @@ const SwipeableMessage = ({
 
       <LongPressEmojiPicker onSelect={handleToggleReaction} isMyMessage={isMyMessage}>
         <motion.div
-          style={{ x }}
+          style={{ x, touchAction: "pan-y" }}
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={handleDragEnd}
-          initial={{ opacity: 0, x: isMyMessage ? 20 : -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: msgIndex * 0.03 }}
+          initial={false}
           className={`
             relative px-3 py-2 w-fit cursor-grab active:cursor-grabbing select-none
             ${msgIndex > 0 ? "mt-0.5" : ""}
@@ -171,7 +169,8 @@ const RideChatSheet = ({
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const lastMessage = messages[messages.length - 1];
+  const scroll = useChatScroll(lastMessage?.id, !!lastMessage && lastMessage.sender_id === currentProfileId, isOpen);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -415,13 +414,6 @@ const RideChatSheet = ({
     typingChannelRef.current?.track({ isTyping: false, name: otherPersonName });
   }, [otherPersonName]);
 
-  // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
-
   const handleSend = async () => {
     if (!newMessage.trim() || sending) return;
 
@@ -497,7 +489,7 @@ const RideChatSheet = ({
 
         <div className="flex flex-col flex-1 min-h-0">
           {/* Messages area */}
-          <ScrollArea className="flex-1 py-3" ref={scrollRef}>
+          <div {...scroll} aria-label="Ride messages" className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3">
             <div className="space-y-3 px-1">
               {messages.length === 0 ? (
                 <motion.div
@@ -510,13 +502,10 @@ const RideChatSheet = ({
                   <p className="text-xs">Start the conversation!</p>
                 </motion.div>
               ) : (
-                <AnimatePresence mode="popLayout">
+                <>
                   {messageGroups.map((group) => (
-                    <motion.div
+                    <div
                       key={`${group.senderId}-${group.messages[0].id}`}
-                      initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
                       className={`flex gap-2 ${group.isMyMessage ? "justify-end" : "justify-start"}`}
                     >
                       <div className={`flex flex-col ${group.isMyMessage ? "items-end" : "items-start"} max-w-[75%]`}>
@@ -535,9 +524,9 @@ const RideChatSheet = ({
                           />
                         ))}
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
-                </AnimatePresence>
+                </>
               )}
 
               {/* Typing Indicator */}
@@ -570,7 +559,7 @@ const RideChatSheet = ({
                 )}
               </AnimatePresence>
             </div>
-          </ScrollArea>
+          </div>
 
           {/* Reply Preview */}
           <AnimatePresence>

@@ -12,7 +12,7 @@ interface AppHeaderProps {
 
 const AppHeader = ({ isDriverMode, onModeChange, profileId, userEmail }: AppHeaderProps) => {
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-3 bg-card/80 backdrop-blur-md border-b border-border/50">
+    <header className="ride-header fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 bg-card border-b border-border/50">
       <div className="flex items-center gap-3">
         <SideMenu profileId={profileId} userEmail={userEmail} />
         <img src={appLogo} alt="MUET Ride" className="h-9 w-9 object-contain" />
