@@ -213,6 +213,28 @@ test("resend rotates the code, respects two sends per window and resets on time"
   );
   assert.ok((await call(send, {})).success);
 });
+
+test("the first OTP request after ten years of inactivity starts a fresh challenge", async () => {
+  await call(send, {});
+  await db.exec(`
+    update muet_private.otp_challenges
+    set last_send=clock_timestamp()-interval '10 years',
+        window_start=clock_timestamp()-interval '10 years',
+        expires_at=clock_timestamp()-interval '10 years',
+        sends=2, digest=repeat('a',64), attempts=3
+  `);
+
+  const result = await call(send, {});
+  const challenge = await row(
+    "select sends, attempts, expires_at > now() as active from muet_private.otp_challenges",
+  );
+  assert.equal(result.success, true);
+  assert.equal(mail.length, 2);
+  assert.equal(challenge.sends, 1);
+  assert.equal(challenge.attempts, 0);
+  assert.equal(challenge.active, true);
+});
+
 test("server permissions protect challenge rows and account lookup", async () => {
   for (const role of ["anon", "authenticated"]) {
     await db.exec("set role " + role);

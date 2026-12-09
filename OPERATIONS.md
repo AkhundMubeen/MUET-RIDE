@@ -10,6 +10,10 @@ The Vite frontend runs on Vercel. Supabase owns Auth, PostgreSQL, Realtime and t
 
 A code is valid for ten minutes for one normalized student address and one action. A new delivery replaces the previous code. Three incorrect attempts invalidate it. There is a 60-second resend interval and a two-send budget per ten-minute window. The account change runs after single-use consumption, so a failed Auth change requires a new code. Account deletion also requires the signed-in account's access token. Self-service deletion checks at send and verification time for driver mode, open requests and shared ride history. It refuses deletion when any of these are present because the hosted database cascades driver profile deletion to passenger rides. Resolve shared history through support. Reset requests intentionally return a neutral response for unknown addresses.
 
+## Long-idle OTP recovery
+
+OTP state is stored in PostgreSQL, not in an Edge Function's temporary memory. On every new code request, the database removes challenges whose last send was over 24 hours ago before reserving a fresh one. This resets expired codes, attempt counts, and resend limits on the first request after a long idle period; no OTP warm-up job or manual database cleanup is required. The deployed functions respond on demand, but delivery still depends on valid `GMAIL_USER` and `GMAIL_PASS` secrets and a working Gmail app password. Keep the sender account and credentials active, and verify delivery to a controlled MUET mailbox before relying on signups after a long pause.
+
 ## Checks
 
 The offline Node suite runs the SQL migrations with a local Auth stub and simulated mail and account operations. It skips the two historical hosted scheduler migrations. It never uses a real project or sends email. The production functions log the failure stage without recipient addresses, codes, passwords or SMTP responses.
